@@ -92,7 +92,7 @@ fork_restore.go: a capital word (OFF): "automatic saves for session %s: OFF (sta
 help.go: an em dash: "ks %s — %s  Commands: "
 help.go: an em dash: "ks — durable agent sessions on KeepState  Start here: "
 herdr_pane.go: an em dash: " — "
-keys.go: a capital word (SHOW): "paste the key, then Enter and Ctrl-D (this terminal will SHOW it; it i"
+keys.go: a capital word (SHOW): ", then Enter and Ctrl-D (this terminal will SHOW it; it is not kept):"
 legacy_refusals.go: a capital word (NOT): "session %s was NOT forked: an agent session forks through a plan of a "
 library.go: a capital word (NOTHING): "fork plan for @%s v%d: NOTHING was created "
 main.go: a capital word (CACHED): "show the last catalog read, labelled CACHED with its version and serve"
