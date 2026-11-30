@@ -222,7 +222,7 @@ func printPipeline(w io.Writer, v *plView) {
 			autoWords(w, "     ", s.Goal)
 		}
 		if s.Acceptance != "" {
-			autoWords(w, "     ", "done when: "+s.Acceptance+". The agent saying it is done counts for nothing.")
+			autoWords(w, "     ", "done when: "+strings.TrimRight(strings.TrimSpace(s.Acceptance), ". ")+". The agent saying it is done counts for nothing.")
 		}
 		for _, a := range s.Artifacts {
 			t := "it must leave " + a.Path
