@@ -39,6 +39,7 @@ its file.
 - Device-flow sign-in, token file: `login.go` `runLogin`, `storeToken`, `whoamiAccount`. Credentials for a verb: `hosted.go` `hostedCreds`, `hostedToken`, `hostedTokenQuiet`.
 - Sign-out, doctor, uninstall: `doctor.go` `runDoctor`.
 - Apps connected to the account (claude.ai and others): `apps.go` `hostedAppsList`, `hostedAppsDisconnect` (`ks apps list`, `ks apps disconnect`; the word "apps" is used because "connections" are the adviser connections between agents).
+- Connecting services once: `connectors.go` `hostedConnectorList`, `hostedConnectorAdd`, `hostedConnectorRemove`, `hostedSessionConnectorsShow`, `hostedSessionConnectorsSet` (`ks connector list|add|remove`, `ks session connectors show|set`). A key is read by `keys.go` `readSecretInput` (no echo at a terminal, or standard input), never an argument, and the answer to adding it is `connectors.go` `hostedConnectorAdd`'s own words, never the service's reply. Removing a key is confirmed by naming it (`connect.go` `confirmByID`); `connectors.go` `connectorsOffErr` says in plain words that connectors are not available while the service has them switched off. Guards `connectors_test.go`.
 
 ## Run and session
 
