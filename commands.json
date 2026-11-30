@@ -4868,10 +4868,16 @@
   {
    "verb": "cruise pipeline stop",
    "aliases": [],
-   "usage": "ks cruise pipeline stop <pipeline>",
-   "summary": "stop a pipeline: nothing more runs; a plan not yet approved is discarded",
+   "usage": "ks cruise pipeline stop <pipeline> [--confirm ID]",
+   "summary": "stop a pipeline: nothing more runs; a running pipeline is stopped by naming it, a plan not yet approved is discarded without",
    "status": "available",
-   "surface": "hosted"
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--confirm ID",
+     "summary": "the id of the running pipeline you are stopping; required without a terminal, never implied by --yes"
+    }
+   ]
   }
  ]
 }

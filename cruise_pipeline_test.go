@@ -24,13 +24,15 @@ const (
 )
 
 type pipeFake struct {
-	mu      sync.Mutex
-	hits    []string
-	posted  map[string][]byte
-	caps    string // available or unavailable
-	planGet int
-	planEnd map[string]any // the plan record once it is no longer planning
-	view    map[string]any
+	mu       sync.Mutex
+	hits     []string
+	posted   map[string][]byte
+	caps     string // available or unavailable
+	planGet  int
+	planEnd  map[string]any // the plan record once it is no longer planning
+	planFail int            // how many plan requests are answered 503 before one is accepted
+	planKeys []string       // the Idempotency-Key of each plan request
+	view     map[string]any
 }
 
 func (f *pipeFake) seen() []string {
@@ -81,6 +83,13 @@ func (f *pipeFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		data(200, map[string]any{"registry_version": "test", "build": "b", "fetched_at": "2026-11-30T00:00:00Z", "price_book": "v1.3",
 			"capabilities": []any{map[string]any{"id": "cruise.pipelines", "availability": f.caps, "summary": "pipelines", "surface": "api", "since_protocol": 2, "customer_note": "Cruise pipelines are not switched on for this service yet"}}, "limits": map[string]any{}})
 	case r.Method == "POST" && r.URL.Path == "/api/v2/pipelines/plan":
+		f.planKeys = append(f.planKeys, r.Header.Get("Idempotency-Key"))
+		if f.planFail > 0 {
+			f.planFail--
+			w.WriteHeader(503)
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": "ks_unavailable", "type": "ks_unavailable", "message": "the service is busy"}})
+			return
+		}
 		data(202, map[string]any{"id": fakePlanRecID, "state": "planning", "level": "medium"})
 	case r.Method == "GET" && r.URL.Path == "/api/v2/pipelines/plan/"+fakePlanRecID:
 		f.planGet++
@@ -246,8 +255,22 @@ func TestCruisePipelineApproveRefusesAPlanThatIsNotADraft(t *testing.T) {
 // A stage that did not finish is answered with retry or stop and nothing else.
 func TestCruisePipelineRetryAndStopSendTheirAction(t *testing.T) {
 	f, bin, cfg := startPipeFake(t, "review")
+	// a pipeline waiting on you is stopped only by naming it; --yes never does
+	if out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "stop", fakePipelineID); code != exitUsage || f.count("POST ") != 0 {
+		t.Fatalf("stop without naming it: exit %d, requests %v\n%s%s", code, f.seen(), out, errs)
+	}
+	if out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "stop", fakePipelineID, "--yes"); code != exitUsage || f.count("POST ") != 0 {
+		t.Fatalf("stop with --yes: exit %d, requests %v\n%s%s", code, f.seen(), out, errs)
+	}
+	if out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "stop", fakePipelineID, "--confirm", "pl_other"); code != exitUsage || f.count("POST ") != 0 {
+		t.Fatalf("stop naming another: exit %d, requests %v\n%s%s", code, f.seen(), out, errs)
+	}
 	for _, verb := range []string{"retry", "stop"} {
-		if out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", verb, fakePipelineID); code != 0 {
+		args := []string{"cruise", "pipeline", verb, fakePipelineID}
+		if verb == "stop" {
+			args = append(args, "--confirm", fakePipelineID)
+		}
+		if out, errs, code := ksIn(t, bin, cfg, t.TempDir(), args...); code != 0 {
 			t.Fatalf("%s: exit %d\n%s%s", verb, code, out, errs)
 		}
 		if b := f.body("POST /api/v2/pipelines/" + fakePipelineID + "/decide"); b["action"] != verb || len(b) != 1 {
@@ -347,5 +370,55 @@ func TestCruisePipelineCreateRecordsAHandWrittenPlan(t *testing.T) {
 	}
 	if b := f.body("POST /api/v2/pipelines"); b["goal"] != "g" || b["workspace_b64"] == nil || b["stages"] == nil {
 		t.Fatalf("create sent %v", b)
+	}
+}
+
+// A plan that was only a draft is discarded without being named: nothing ran.
+func TestCruisePipelineStopOfADraftNeedsNoNaming(t *testing.T) {
+	f, bin, cfg := startPipeFake(t, "draft")
+	if out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "stop", fakePipelineID); code != 0 {
+		t.Fatalf("stop of a draft: exit %d\n%s%s", code, out, errs)
+	}
+	if b := f.body("POST /api/v2/pipelines/" + fakePipelineID + "/decide"); b["action"] != "stop" {
+		t.Fatalf("stop sent %v", b)
+	}
+}
+
+// A reply that is lost (here a 503) is answered by asking again under the same key and the same body,
+// and the key is in the local operation record before anything is sent.
+func TestCruisePipelinePlanResendsUnderTheSameKeyWhenTheReplyIsLost(t *testing.T) {
+	t.Setenv("KS_PLAN_RETRY_MS", "0")
+	f, bin, cfg := startPipeFake(t, "draft")
+	f.planFail = 1
+	out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "plan", "--goal", "g", "--no-wait")
+	if code != 0 || !strings.Contains(out, fakePlanRecID) {
+		t.Fatalf("plan after a lost reply: exit %d\n%s%s", code, out, errs)
+	}
+	f.mu.Lock()
+	keys := append([]string(nil), f.planKeys...)
+	f.mu.Unlock()
+	if len(keys) != 2 || keys[0] == "" || keys[0] != keys[1] {
+		t.Fatalf("the plan request was sent under keys %v, want two sends under one key", keys)
+	}
+	journal, err := os.ReadFile(filepath.Join(cfg, "keepstate", "operations.jsonl"))
+	if err != nil || !strings.Contains(string(journal), keys[0]) {
+		t.Fatalf("the operation record does not hold the key %s: %v %s", keys[0], err, journal)
+	}
+}
+
+// When every try is lost it says so, names the key, and points at the list; it never sends a fourth.
+func TestCruisePipelinePlanThatNeverAnswersSaysWhatToCheck(t *testing.T) {
+	t.Setenv("KS_PLAN_RETRY_MS", "0")
+	f, bin, cfg := startPipeFake(t, "draft")
+	f.planFail = 99
+	out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "plan", "--goal", "g")
+	if code != exitTemporary || !strings.Contains(out+errs, "3 tries") || !strings.Contains(out+errs, "ks cruise pipeline list") || !strings.Contains(out+errs, "ksop_") {
+		t.Fatalf("a plan that never answered: exit %d\n%s%s", code, out, errs)
+	}
+	f.mu.Lock()
+	keys := append([]string(nil), f.planKeys...)
+	f.mu.Unlock()
+	if len(keys) != 3 || keys[0] != keys[1] || keys[1] != keys[2] {
+		t.Fatalf("the sends were %v, want three under one key", keys)
 	}
 }

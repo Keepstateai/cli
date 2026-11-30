@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"strconv"
@@ -349,26 +350,66 @@ func hostedCruisePipelinePlan(cr hostedCreds, inv *Invocation) {
 	finishPlan(cr, rec, raw)
 }
 
-// plPost sends the plan request once, with an idempotency key, and reads the
-// 202 itself: the answer is the plan's record, which waitPipelinePlan reads
-// again by its id, not an operation record to wait for.
+// plTries is how many times one plan request is sent, always with the same
+// key and the same body, so the service answers a repeat with the plan it
+// already made and never makes a second (each plan is one of three free ones
+// a day).
+const plTries = 3
+
+// plRetryDelay is the wait before the next try (KS_PLAN_RETRY_MS shortens it for a test).
+func plRetryDelay(try int) time.Duration {
+	if v := os.Getenv("KS_PLAN_RETRY_MS"); v != "" {
+		if ms, err := strconv.Atoi(v); err == nil && ms >= 0 {
+			return time.Duration(ms) * time.Millisecond
+		}
+	}
+	return time.Duration(try) * 2 * time.Second
+}
+
+// plPost sends the plan request with one idempotency key, kept in the local
+// operation record before anything is sent, and reads the 202 itself: the
+// answer is the plan's record, which waitPipelinePlan reads again by its id,
+// not an operation record to wait for. A reply that was lost (the network,
+// a 5xx, a 429 that is not a refusal) is answered by sending the same request
+// again under the same key; a refusal the service made before doing anything is
+// final. When every try is lost it says so and what to check.
 func plPost(cr hostedCreds, path string, body any, out any) error {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}
-	resp, answer, err := doBounded(cr, "POST", path, map[string]string{"Idempotency-Key": newIdempotencyKey()}, raw)
-	if err != nil {
-		return err
+	key := newIdempotencyKey()
+	if err := recordOperation(localOp{Key: key, Method: "POST", Path: path, BodySHA: sha256Hex(raw), CTL: cr.CTL, CreatedAt: time.Now().UTC().Format(time.RFC3339)}); err != nil {
+		return fmt.Errorf("could not record the operation locally before sending it (%v); nothing was sent", err)
 	}
-	if resp.StatusCode/100 != 2 {
-		return hostedError("POST", path, resp, answer)
-	}
-	if out != nil && len(answer) > 0 {
-		if err := json.Unmarshal(answer, out); err != nil {
-			return fmt.Errorf("the control plane answered with a plan this client could not read")
+	var last string
+	for try := 1; try <= plTries; try++ {
+		resp, answer, err := doBounded(cr, "POST", path, map[string]string{"Idempotency-Key": key}, raw)
+		switch {
+		case err != nil:
+			last = sanitize(err.Error())
+		case resp.StatusCode/100 == 2:
+			if out != nil && len(answer) > 0 {
+				if err := json.Unmarshal(answer, out); err != nil {
+					return fmt.Errorf("the control plane answered with a plan this client could not read")
+				}
+			}
+			return nil
+		case definiteRefusal(resp, answer):
+			return hostedError("POST", path, resp, answer)
+		case resp.StatusCode/100 == 4 && resp.StatusCode != http.StatusTooManyRequests && resp.StatusCode != http.StatusRequestTimeout:
+			return hostedError("POST", path, resp, answer)
+		default:
+			last = sanitize(hostedError("POST", path, resp, answer).Error())
+		}
+		if try < plTries {
+			progress("the answer to the plan request was lost (%s); asking again under the same key (try %d of %d)", last, try+1, plTries)
+			time.Sleep(plRetryDelay(try))
 		}
 	}
+	fail(&cliError{Code: exitTemporary, Kind: "outcome_unknown", WorkStarted: workUnknown, OperationID: key,
+		Message:    fmt.Sprintf("the plan request got no usable answer in %d tries (%s); it was sent each time with the same key, so at most one plan was made, and it may have been", plTries, last),
+		NextAction: "ks cruise pipeline list to see whether a plan was made, or ks operation show " + key})
 	return nil
 }
 
@@ -582,8 +623,15 @@ func hostedCruisePipelineApprove(cr hostedCreds, inv *Invocation) {
 
 func hostedCruisePipelineDecide(action string) func(cr hostedCreds, inv *Invocation) {
 	return func(cr hostedCreds, inv *Invocation) {
+		id := inv.Arg(0)
+		if action == "stop" {
+			// a pipeline that is running or waiting on you is ended only by naming it; a draft discards without
+			if v, _ := fetchPipeline(cr, id); v.State == "running" || v.State == "review" {
+				confirmByID(v.ID, inv.Str("confirm"), "stopping pipeline", "nothing was stopped")
+			}
+		}
 		var env draftEnvelope
-		if err := hostedMutate(cr, "POST", pipelinesRoute+"/"+url.PathEscape(inv.Arg(0))+"/decide", map[string]any{"action": action}, &env); err != nil {
+		if err := hostedMutate(cr, "POST", pipelinesRoute+"/"+url.PathEscape(id)+"/decide", map[string]any{"action": action}, &env); err != nil {
 			die(err)
 		}
 		v, err := decodePipeline(env.Data)
