@@ -332,7 +332,7 @@ func hostedCruisePipelinePlan(cr hostedCreds, inv *Invocation) {
 		body["new_project"] = true
 	}
 	var env draftEnvelope
-	if err := hostedMutate(cr, "POST", pipelinesRoute+"/plan", body, &env); err != nil {
+	if err := plPost(cr, pipelinesRoute+"/plan", body, &env); err != nil {
 		die(err)
 	}
 	var rec plPlanRec
@@ -347,6 +347,29 @@ func hostedCruisePipelinePlan(cr hostedCreds, inv *Invocation) {
 	}
 	rec, raw := waitPipelinePlan(cr, rec, env.Data)
 	finishPlan(cr, rec, raw)
+}
+
+// plPost sends the plan request once, with an idempotency key, and reads the
+// 202 itself: the answer is the plan's record, which waitPipelinePlan reads
+// again by its id, not an operation record to wait for.
+func plPost(cr hostedCreds, path string, body any, out any) error {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	resp, answer, err := doBounded(cr, "POST", path, map[string]string{"Idempotency-Key": newIdempotencyKey()}, raw)
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode/100 != 2 {
+		return hostedError("POST", path, resp, answer)
+	}
+	if out != nil && len(answer) > 0 {
+		if err := json.Unmarshal(answer, out); err != nil {
+			return fmt.Errorf("the control plane answered with a plan this client could not read")
+		}
+	}
+	return nil
 }
 
 // packPipelineFiles packs a folder the way a Cruise job's files are packed

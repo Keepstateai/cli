@@ -287,10 +287,12 @@ func TestCruisePipelineListShowsEachPipeline(t *testing.T) {
 	}
 	out, _, code = ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "list", "--json")
 	var doc struct {
-		Count     int               `json:"count"`
-		Pipelines []json.RawMessage `json:"pipelines"`
+		Data struct {
+			Count     int               `json:"count"`
+			Pipelines []json.RawMessage `json:"pipelines"`
+		} `json:"data"`
 	}
-	if code != 0 || json.Unmarshal([]byte(out), &doc) != nil || doc.Count != 1 {
+	if code != 0 || json.Unmarshal([]byte(out), &doc) != nil || doc.Data.Count != 1 {
 		t.Fatalf("list --json: exit %d\n%s", code, out)
 	}
 }
