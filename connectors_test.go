@@ -21,7 +21,7 @@ import (
 
 const fakeVendorKey = "fakevendorkey-0123456789abcdef"
 
-type connCtl struct {
+type connectorsCtl struct {
 	mu sync.Mutex
 	// off: the switch is off and the routes do not exist
 	off bool
@@ -38,7 +38,7 @@ type connCtl struct {
 	session []string
 }
 
-func (c *connCtl) row(id string) map[string]any {
+func (c *connectorsCtl) row(id string) map[string]any {
 	words := "paste a key from the vendor; it is stored once and never shown again"
 	switch id {
 	case "linear":
@@ -49,7 +49,7 @@ func (c *connCtl) row(id string) map[string]any {
 	return map[string]any{"id": "github", "name": "GitHub", "group": "code", "how": "github_app", "connected": true, "words": "uses KeepState's GitHub connection, read-only"}
 }
 
-func (c *connCtl) sessionRows() []map[string]any {
+func (c *connectorsCtl) sessionRows() []map[string]any {
 	rows := []map[string]any{}
 	for _, id := range c.session {
 		rows = append(rows, c.row(id))
@@ -57,7 +57,7 @@ func (c *connCtl) sessionRows() []map[string]any {
 	return rows
 }
 
-func (c *connCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (c *connectorsCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	env := func(code int, data any) {
 		w.WriteHeader(code)
@@ -114,7 +114,7 @@ func (c *connCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (c *connCtl) did(call string) int {
+func (c *connectorsCtl) did(call string) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	n := 0
@@ -126,7 +126,7 @@ func (c *connCtl) did(call string) int {
 	return n
 }
 
-func (c *connCtl) mutations() int {
+func (c *connectorsCtl) mutations() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	n := 0
@@ -138,9 +138,9 @@ func (c *connCtl) mutations() int {
 	return n
 }
 
-func connSetup(t *testing.T) (*connCtl, string, string, string, []string) {
+func connSetup(t *testing.T) (*connectorsCtl, string, string, string, []string) {
 	t.Helper()
-	c := &connCtl{linear: true, session: []string{"github"}}
+	c := &connectorsCtl{linear: true, session: []string{"github"}}
 	syncFixture(t, &c.mu)
 	srv := httptest.NewServer(c)
 	t.Cleanup(srv.Close)
