@@ -4768,6 +4768,116 @@
      "summary": "month (this month, UTC; the default), 30d (the last 30 days) or all (all recorded time)"
     }
    ]
+  },
+  {
+   "verb": "cruise pipeline plan",
+   "aliases": [],
+   "usage": "ks cruise pipeline plan [--goal TEXT] [--level LEVEL] [--cap DOLLARS] [--dir DIR] [--draft DRAFT] [--no-wait]",
+   "summary": "have a plan suggested for a goal: the stages, the model and budget of each, what done means for each and what cannot be checked; the quality slider is --level",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--goal TEXT",
+     "summary": "what you want built, in a few sentences"
+    },
+    {
+     "flag": "--level LEVEL",
+     "summary": "how careful it should be: low (1 to 3 stages), medium (3 to 5, with QA), high (4 to 6, with review) or max (5 to 8); default medium"
+    },
+    {
+     "flag": "--cap DOLLARS",
+     "summary": "the most the whole pipeline may spend, in dollars; default 2 for low, 5 for medium, 10 for high, 20 for max"
+    },
+    {
+     "flag": "--dir DIR",
+     "summary": "start from the files in this folder; with neither --dir nor --draft the pipeline starts a new project"
+    },
+    {
+     "flag": "--draft DRAFT",
+     "summary": "start from the files of a ready draft"
+    },
+    {
+     "flag": "--no-wait",
+     "summary": "return at once with the plan's id instead of waiting for it (read it later with ks cruise pipeline show)"
+    }
+   ]
+  },
+  {
+   "verb": "cruise pipeline create",
+   "aliases": [],
+   "usage": "ks cruise pipeline create [--from FILE] [--dir DIR]",
+   "summary": "record a plan you wrote yourself, as a draft, from a JSON file of the goal, the cap and the stages",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--from FILE",
+     "summary": "the JSON file: goal, cap_microusd and stages (title, goal, harness, manifest)"
+    },
+    {
+     "flag": "--dir DIR",
+     "summary": "the folder the first stage starts on"
+    }
+   ]
+  },
+  {
+   "verb": "cruise pipeline list",
+   "aliases": [],
+   "usage": "ks cruise pipeline list",
+   "summary": "your pipelines, newest first, with their state and spend",
+   "status": "available",
+   "surface": "hosted"
+  },
+  {
+   "verb": "cruise pipeline show",
+   "aliases": [],
+   "usage": "ks cruise pipeline show <pipeline> [--watch]",
+   "summary": "one pipeline in words: its stages with state, model, budget and what done means, what cannot be checked, the spend against the cap and the question a stage is waiting on; or a plan still being made",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--watch",
+     "summary": "keep reading until the pipeline is no longer running, saying the stage and the spend as they change"
+    }
+   ]
+  },
+  {
+   "verb": "cruise pipeline approve",
+   "aliases": [],
+   "usage": "ks cruise pipeline approve <pipeline> [--confirm DIGEST]",
+   "summary": "lock a plan and start it by confirming the plan's digest: the whole plan is locked and the first stage starts",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--confirm DIGEST",
+     "summary": "the plan digest you reviewed (all of it, or the 12 characters shown); required without a terminal, never implied by --yes"
+    }
+   ]
+  },
+  {
+   "verb": "cruise pipeline retry",
+   "aliases": [],
+   "usage": "ks cruise pipeline retry <pipeline>",
+   "summary": "run again the stage that did not finish, from the files the stage before it passed on",
+   "status": "available",
+   "surface": "hosted"
+  },
+  {
+   "verb": "cruise pipeline stop",
+   "aliases": [],
+   "usage": "ks cruise pipeline stop <pipeline> [--confirm ID]",
+   "summary": "stop a pipeline: nothing more runs; a running pipeline is stopped by naming it, a plan not yet approved is discarded without",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--confirm ID",
+     "summary": "the id of the running pipeline you are stopping; required without a terminal, never implied by --yes"
+    }
+   ]
   }
  ]
 }
