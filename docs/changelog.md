@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The Claude Code plugin now runs `@keepstateai/cli@0.1.52`.
+
 ## v0.1.52 (2026-12-01)
 
 - `ks connector list`, `add` and `remove` connect a service once: `add CONNECTOR` reads the service's key from a terminal with no echo, or from standard input, and never as an argument; the key is stored sealed and never shown again. `remove CONNECTOR` deletes it once you confirm it with `--confirm CONNECTOR` (or by typing the name at a terminal). GitHub is connected through KeepState's own connection, read only, and takes no key. `ks session connectors show [session]` reads the services a session may use, and `ks session connectors set [session] --connectors LIST` chooses them after showing and confirming the list (`none` gives the session no service). Connectors are not turned on in the service yet: until they are, every one of these verbs says it is not available and changes nothing.
