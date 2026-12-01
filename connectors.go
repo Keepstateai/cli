@@ -3,24 +3,34 @@ package main
 // connectors.go: connecting a service once, from a terminal.
 //
 //	ks connector list                    the services you can connect, and which are
-//	ks connector add <connector>         store the service's key (read from a
-//	                                     terminal with no echo, or standard input)
-//	ks connector remove <connector>      delete the stored key, once you name it
+//	ks connector add <connector>         connect the service: store its key (read
+//	                                     from a terminal with no echo, or standard
+//	                                     input), or, for a service that is connected
+//	                                     by signing in (Google), open the vendor's
+//	                                     page and wait for the approval
+//	ks connector remove <connector>      delete the stored key, or revoke the
+//	                                     sign-in, once you name it
 //	ks session connectors show [session] the services a session may use
 //	ks session connectors set [session] --connectors LIST
 //	                                     choose them, after the list is confirmed
 //
 // A key goes in once and is never read back: it is never an argument, never
 // printed, and the answer to adding it is written here, never copied from the
-// service's reply. GitHub is connected by KeepState's own GitHub connection
+// service's reply. A service connected by signing in has no key: the link the
+// service gives is opened in a browser signed in to KeepState, the vendor's page
+// asks for the approval, and this client waits and says how it ended (nothing
+// is ever typed here). GitHub is connected by KeepState's own GitHub connection
 // (read only), not by a key, so it has no key to add or remove. While the
 // service has connectors switched off for the account its routes do not
 // exist, and every verb says so in plain words and changes nothing.
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
+	"os"
 	"strings"
+	"time"
 )
 
 type connectorRow struct {
@@ -30,11 +40,16 @@ type connectorRow struct {
 	How       string `json:"how"`
 	Connected bool   `json:"connected"`
 	Words     string `json:"words"`
+	// NeedsReconnect: the vendor stopped honouring a sign-in; connect it again
+	NeedsReconnect bool `json:"needs_reconnect"`
 }
 
 func (c connectorRow) state() string {
-	if c.Connected {
+	switch {
+	case c.Connected:
 		return "connected"
+	case c.NeedsReconnect:
+		return "needs reconnecting"
 	}
 	return "not connected"
 }
@@ -132,6 +147,10 @@ func hostedConnectorAdd(cr hostedCreds, inv *Invocation) {
 	if err != nil {
 		die(err)
 	}
+	if c.How == "oauth" {
+		connectBySignIn(cr, c)
+		return
+	}
 	if c.How != "key" {
 		die(keyless(c, "nothing was stored"))
 	}
@@ -154,6 +173,76 @@ func hostedConnectorAdd(cr hostedCreds, inv *Invocation) {
 	})
 }
 
+// connectBySignIn connects a service whose sign-in is at the vendor: the
+// service gives a link, it is shown and opened, and the approval is awaited.
+func connectBySignIn(cr hostedCreds, c connectorRow) {
+	var env struct {
+		Data struct {
+			Attempt   string `json:"attempt"`
+			URL       string `json:"url"`
+			ExpiresAt string `json:"expires_at"`
+			Note      string `json:"note"`
+		} `json:"data"`
+	}
+	if err := hostedCall(cr, "POST", "/api/v2/connectors/"+url.PathEscape(c.ID)+"/connect", map[string]any{}, &env); err != nil {
+		die(connectorsOffErr(err, "nothing was connected"))
+	}
+	st := env.Data
+	if st.Attempt == "" || !strings.HasPrefix(st.URL, "https://") {
+		fail(&cliError{Code: exitFailed, Kind: "connect_link_missing", Message: "the service named no https link to approve the connection at; nothing was connected"})
+	}
+	// the link and the note on stderr, so --json stdout is the outcome alone
+	fmt.Fprintf(os.Stderr, "Open this link to connect %s:\n  %s\n", sanitize(c.Name), sanitize(st.URL))
+	if st.Note != "" {
+		fmt.Fprintln(os.Stderr, sanitize(st.Note))
+	}
+	if !out.noInput && openBrowser(st.URL) {
+		fmt.Fprintln(os.Stderr, "Opened it in your browser.")
+	}
+	deadline := time.Now().Add(10 * time.Minute)
+	if t, err := time.Parse(time.RFC3339, st.ExpiresAt); err == nil {
+		deadline = t
+	}
+	fmt.Fprintln(os.Stderr, "Waiting for the approval...")
+	pollPath := "/api/v2/connector-starts/" + url.PathEscape(st.Attempt)
+	again := "ks connector add " + c.ID
+	for {
+		var p struct {
+			Data struct {
+				State   string `json:"state"`
+				Message string `json:"message"`
+			} `json:"data"`
+		}
+		err := hostedCall(cr, "GET", pollPath, nil, &p)
+		if err == nil {
+			switch r := p.Data; r.State {
+			case "connected":
+				emit(map[string]any{"connector": c.ID, "name": c.Name, "connected": true, "signed_in": true}, func() {
+					outf("connected %s\n", sanitize(c.Name))
+					outln("give it to a session: ks session connectors set --connectors " + c.ID)
+				})
+				return
+			case "refused", "expired":
+				msg := "the connection was " + r.State
+				if r.Message != "" {
+					msg += ": " + sanitize(r.Message)
+				}
+				fail(&cliError{Code: exitFailed, Kind: "connect_" + r.State, Message: msg + "; nothing was connected", NextAction: again})
+			}
+		} else {
+			var he *hostedErr
+			if errors.As(err, &he) && he.Status/100 == 4 && he.Status != 429 {
+				die(connectorsOffErr(err, "nothing was connected"))
+			}
+			// anything else is transient; the deadline bounds the wait
+		}
+		if time.Now().After(deadline) {
+			fail(&cliError{Code: exitFailed, Kind: "connect_expired", Message: "the link expired before the connection was approved; nothing was connected", NextAction: again})
+		}
+		time.Sleep(waitPoll())
+	}
+}
+
 func hostedConnectorRemove(cr hostedCreds, inv *Invocation) {
 	arg := strings.TrimSpace(inv.Arg(0))
 	rows, err := fetchConnectors(cr, "nothing was removed")
@@ -164,20 +253,38 @@ func hostedConnectorRemove(cr hostedCreds, inv *Invocation) {
 	if err != nil {
 		die(err)
 	}
-	if c.How != "key" {
+	signIn := c.How == "oauth"
+	if c.How != "key" && !signIn {
 		die(keyless(c, "there is no key to remove; nothing was removed"))
 	}
-	if !c.Connected {
-		emit(map[string]any{"connector": c.ID, "name": c.Name, "removed": false, "note": "no key was stored"}, func() {
+	if !c.Connected && !(signIn && c.NeedsReconnect) {
+		note := "no key was stored"
+		if signIn {
+			note = "it is not connected"
+		}
+		emit(map[string]any{"connector": c.ID, "name": c.Name, "removed": false, "note": note}, func() {
+			if signIn {
+				outf("%s is not connected; nothing changed\n", sanitize(c.Name))
+				return
+			}
 			outf("no key is stored for %s; nothing changed\n", sanitize(c.Name))
 		})
 		return
 	}
 	if !out.json {
-		progress("remove the key for %s (%s):", sanitize(c.Name), c.ID)
-		progress("  KeepState deletes the sealed key; sessions that carry %s can no longer use it until you add a key again", sanitize(c.Name))
+		if signIn {
+			progress("remove the connection to %s (%s):", sanitize(c.Name), c.ID)
+			progress("  KeepState revokes the sign-in at the vendor and deletes what it holds; sessions that carry %s can no longer use it until you connect again", sanitize(c.Name))
+		} else {
+			progress("remove the key for %s (%s):", sanitize(c.Name), c.ID)
+			progress("  KeepState deletes the sealed key; sessions that carry %s can no longer use it until you add a key again", sanitize(c.Name))
+		}
 	}
-	confirmByID(c.ID, inv.Str("confirm"), "removing the key for", "nothing was removed")
+	what := "removing the key for"
+	if signIn {
+		what = "removing the connection to"
+	}
+	confirmByID(c.ID, inv.Str("confirm"), what, "nothing was removed")
 	var env struct {
 		Data connectorRow `json:"data"`
 	}
@@ -185,6 +292,12 @@ func hostedConnectorRemove(cr hostedCreds, inv *Invocation) {
 		die(connectorsOffErr(err, "nothing was removed"))
 	}
 	emit(map[string]any{"connector": c.ID, "name": c.Name, "removed": true, "connected": env.Data.Connected}, func() {
+		if signIn {
+			// the service says whether the vendor revoked the sign-in; these words hold no secret
+			outf("removed the connection to %s\n", sanitize(c.Name))
+			outln(sanitize(env.Data.Words))
+			return
+		}
 		outf("removed the key for %s\n", sanitize(c.Name))
 		outln("the key at the service itself is not touched: revoke it there too if it should stop working")
 	})
