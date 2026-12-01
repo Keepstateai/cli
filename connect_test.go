@@ -572,7 +572,7 @@ func TestSessionRepoFollowsAPlacementThatWaitsForASlot(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("repo: %d\n%s%s", code, out, errs)
 	}
-	contains(t, "progress", errs, "waiting for a fetch slot for acme/queued", "fetching acme/queued")
+	contains(t, "progress", errs, "waiting for a fetch slot for github.com/acme/queued", "fetching github.com/acme/queued")
 	contains(t, "placed", out, "placed acme/queued at main (0123456789ab) into repo: 3 files, 30 bytes")
 	if h.c.waitPolls != 3 {
 		t.Errorf("the placement was polled %d times, want 3", h.c.waitPolls)
