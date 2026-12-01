@@ -4878,6 +4878,58 @@
      "summary": "the id of the running pipeline you are stopping; required without a terminal, never implied by --yes"
     }
    ]
+  },
+  {
+   "verb": "connector list",
+   "aliases": [],
+   "usage": "ks connector list",
+   "summary": "the services you can connect, and which are connected; a key is never shown",
+   "status": "available",
+   "surface": "hosted"
+  },
+  {
+   "verb": "connector add",
+   "aliases": [],
+   "usage": "ks connector add <connector>",
+   "summary": "store a service's key, read from a terminal with no echo or from standard input; it is never an argument and never comes back",
+   "status": "available",
+   "surface": "hosted"
+  },
+  {
+   "verb": "connector remove",
+   "aliases": [],
+   "usage": "ks connector remove <connector> [--confirm CONNECTOR]",
+   "summary": "delete a service's stored key once you confirm it by naming the connector",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--confirm CONNECTOR",
+     "summary": "confirm the removal by naming the connector's id; --yes does not confirm it"
+    }
+   ]
+  },
+  {
+   "verb": "session connectors show",
+   "aliases": [],
+   "usage": "ks session connectors show [session]",
+   "summary": "the connected services a session may use",
+   "status": "available",
+   "surface": "hosted"
+  },
+  {
+   "verb": "session connectors set",
+   "aliases": [],
+   "usage": "ks session connectors set [session] [--connectors LIST]",
+   "summary": "choose the connected services a session may use, after the list is confirmed",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--connectors LIST",
+     "summary": "the connector ids to give the session, separated by commas; none gives it no service"
+    }
+   ]
   }
  ]
 }

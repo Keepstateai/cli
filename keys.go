@@ -271,6 +271,45 @@ func noEcho() (func(), bool) {
 	return func() { signal.Stop(ch); restore() }, true
 }
 
+// readSecretInput reads one secret, whole, from a terminal with echo off or
+// from standard input, and returns it trimmed. Nothing about it is echoed,
+// logged or kept; it is never an argument. what is the word in the prompt
+// ("key"), next the command line a refusal points to.
+func readSecretInput(what, next string) (string, error) {
+	tty := false
+	if fi, err := os.Stdin.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 && !out.noInput {
+		tty = true
+	}
+	restore := func() {}
+	if tty {
+		// Suppress FIRST, then say what is actually true. The prompt used
+		// to promise "it is not echoed" while nothing suppressed anything,
+		// so a pasted key stayed in the user's scrollback.
+		var off bool
+		restore, off = noEcho()
+		defer restore()
+		if off {
+			fmt.Fprintln(os.Stderr, "paste the "+what+", then Enter and Ctrl-D (it is not echoed and not kept):")
+		} else {
+			fmt.Fprintln(os.Stderr, "paste the "+what+", then Enter and Ctrl-D (this terminal will SHOW it; it is not kept):")
+		}
+	}
+	raw, err := io.ReadAll(io.LimitReader(bufio.NewReader(os.Stdin), 8192))
+	// Before anything that can exit: fail() calls os.Exit and runs no defers.
+	if tty {
+		restore()
+		fmt.Fprintln(os.Stderr)
+	}
+	if err != nil {
+		return "", err
+	}
+	secret := strings.TrimSpace(string(raw))
+	if len(secret) < 8 {
+		return "", &cliError{Code: exitUsage, Kind: "usage", Message: "no " + what + " was read from standard input", NextAction: next}
+	}
+	return secret, nil
+}
+
 // hostedKeyAdd reads the secret from standard input, whole, and sends it
 // once. Nothing about the secret is echoed, logged or kept.
 func hostedKeyAdd(cr hostedCreds, inv *Invocation) {
@@ -287,36 +326,9 @@ func hostedKeyAdd(cr hostedCreds, inv *Invocation) {
 			Message:    "a Claude plan sign-in is made with ks login claude, not ks key add. Nothing was stored",
 			NextAction: "ks login claude"})
 	}
-	tty := false
-	if fi, err := os.Stdin.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 && !out.noInput {
-		tty = true
-	}
-	restore := func() {}
-	if tty {
-		// Suppress FIRST, then say what is actually true. The prompt used
-		// to promise "it is not echoed" while nothing suppressed anything,
-		// so a pasted key stayed in the user's scrollback.
-		var off bool
-		restore, off = noEcho()
-		defer restore()
-		if off {
-			fmt.Fprintln(os.Stderr, "paste the key, then Enter and Ctrl-D (it is not echoed and not kept):")
-		} else {
-			fmt.Fprintln(os.Stderr, "paste the key, then Enter and Ctrl-D (this terminal will SHOW it; it is not kept):")
-		}
-	}
-	raw, err := io.ReadAll(io.LimitReader(bufio.NewReader(os.Stdin), 8192))
-	// Before anything that can exit: fail() calls os.Exit and runs no defers.
-	if tty {
-		restore()
-		fmt.Fprintln(os.Stderr)
-	}
+	secret, err := readSecretInput("key", "ks key add --provider "+provider+" < key.txt")
 	if err != nil {
 		die(err)
-	}
-	secret := strings.TrimSpace(string(raw))
-	if len(secret) < 8 {
-		fail(&cliError{Code: exitUsage, Kind: "usage", Message: "no key was read from standard input", NextAction: "ks key add --provider " + provider + " < key.txt"})
 	}
 	var env struct {
 		Data customerKey `json:"data"`
