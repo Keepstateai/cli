@@ -681,7 +681,7 @@ var registry = []*Command{
 		Effects:  "reads the inventory; nothing changes",
 		Examples: []string{"ks key show vlt_0123abcd"},
 		Nothing:  "Nothing was read.", Run: hosted(hostedKeyShow)},
-	{Path: []string{"key", "usage"}, Summary: "what each key has been used for in a period: tokens in and out, cache tokens and spend, with a total; KeepState's key shows its charge, your own key an estimate at list price (your provider bills you), a Claude plan its tokens only", Surface: "hosted",
+	{Path: []string{"key", "usage"}, Summary: "what each key has been used for in a period: tokens in and out, cache tokens and spend, with a total; KeepState's key shows its charge, your own key an estimate at list price (your provider bills you), a plan sign-in its tokens only", Surface: "hosted",
 		Args:     []Arg{{Name: "key"}},
 		Flags:    []Flag{{Name: "period", Kind: flagString, Value: "PERIOD", Summary: "month (this month, UTC; the default), 30d (the last 30 days) or all (all recorded time)"}},
 		Needs:    "keys.usage",
