@@ -28,6 +28,7 @@ type connCtl struct {
 	sent        []string
 	startPolls  int
 	placePolls  int
+	waitPolls   int
 	notSetUp    bool
 	startRefuse bool
 	draftPolls  int
@@ -141,6 +142,8 @@ func (c *connCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		switch body["repository"] {
 		case "acme/dup":
 			refuse(409, "ks_connection_choice", "Two connections can reach acme/dup: the organization's and yours. Say which", "ks session repo ... --connection CONNECTION", map[string]any{"choices": choices})
+		case "github.com/acme/queued":
+			env(202, map[string]any{"id": "rp_wait", "session_id": "session_1", "state": "waiting", "provider": "github", "repository": "acme/queued"})
 		case "github.com/acme/broken":
 			env(202, map[string]any{"id": "rp_bad", "session_id": "session_1", "state": "fetching", "repository": "acme/broken"})
 		default:
@@ -155,6 +158,16 @@ func (c *connCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		env(200, map[string]any{"id": "rp_1", "session_id": "session_1", "state": "placed", "provider": "github", "repository": "acme/api", "branch": "main", "commit": "0123456789abcdef0123",
 			"connection_id": "conn_gh", "to": "repo", "files": 120, "bytes": 34567, "notes": []string{"submodule vendor/lib left as an empty folder", "2 Git LFS files are pointers only"},
 			"message": "acme/api is in repo"})
+	case r.Method == "GET" && p == "/api/v2/sessions/session_1/repository/rp_wait":
+		c.waitPolls++
+		switch {
+		case c.waitPolls < 2:
+			env(200, map[string]any{"id": "rp_wait", "state": "waiting"})
+		case c.waitPolls < 3:
+			env(200, map[string]any{"id": "rp_wait", "state": "fetching"})
+		default:
+			env(200, map[string]any{"id": "rp_wait", "session_id": "session_1", "state": "placed", "provider": "github", "repository": "acme/queued", "branch": "main", "commit": "0123456789abcdef0123", "to": "repo", "files": 3, "bytes": 30})
+		}
 	case r.Method == "GET" && p == "/api/v2/sessions/session_1/repository/rp_bad":
 		env(200, map[string]any{"id": "rp_bad", "session_id": "session_1", "state": "refused", "repository": "acme/broken", "notes": []string{"1 link left out"},
 			"refusal": map[string]any{"code": "ks_repository_too_large", "message": "acme/broken at that commit is 740 MB; the limit is 512 MB", "next_action": "ks file upload"}})
@@ -562,6 +575,25 @@ func TestOrganizationConnectionsPolicy(t *testing.T) {
 		if _, _, code := h.run("", args...); code != exitUsage || len(h.c.writes()) != 0 {
 			t.Errorf("%v: %d %v", args[2:], code, h.c.writes())
 		}
+	}
+}
+
+// A placement that waits for a fetch slot is followed, with its own words,
+// through fetching to placed (it is not mistaken for an ended placement).
+func TestSessionRepoFollowsAPlacementThatWaitsForASlot(t *testing.T) {
+	h := newConnHarness(t)
+	out, errs, code := h.run("", "session", "repo", "fleetrepo000", "github.com/acme/queued")
+	if code != 0 {
+		t.Fatalf("repo: %d\n%s%s", code, out, errs)
+	}
+	contains(t, "progress", errs, "waiting for a fetch slot for github.com/acme/queued", "fetching github.com/acme/queued")
+	contains(t, "placed", out, "placed acme/queued at main (0123456789ab) into repo: 3 files, 30 bytes")
+	if h.c.waitPolls != 3 {
+		t.Errorf("the placement was polled %d times, want 3", h.c.waitPolls)
+	}
+	out, _, code = h.run("", "session", "repo", "fleetrepo000", "github.com/acme/queued", "--no-wait")
+	if code != 0 || !strings.Contains(out, "placement rp_wait is waiting") {
+		t.Errorf("--no-wait: %d %s", code, out)
 	}
 }
 
