@@ -4891,7 +4891,7 @@
    "verb": "connector add",
    "aliases": [],
    "usage": "ks connector add <connector>",
-   "summary": "store a service's key, read from a terminal with no echo or from standard input; it is never an argument and never comes back",
+   "summary": "connect a service: store its key, read from a terminal with no echo or from standard input (never an argument, never shown again), or sign in at the vendor for a service that works that way",
    "status": "available",
    "surface": "hosted"
   },
@@ -4899,7 +4899,7 @@
    "verb": "connector remove",
    "aliases": [],
    "usage": "ks connector remove <connector> [--confirm CONNECTOR]",
-   "summary": "delete a service's stored key once you confirm it by naming the connector",
+   "summary": "delete a service's stored key, or revoke its sign-in, once you confirm it by naming the connector",
    "status": "available",
    "surface": "hosted",
    "flags": [

@@ -31,6 +31,13 @@ type connCtl struct {
 	notSetUp    bool
 	startRefuse bool
 	draftPolls  int
+	startURL    string // the link the start answer carries; empty means the provider's own
+}
+
+func (c *connCtl) startPollsCount() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.startPolls
 }
 
 func (c *connCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +100,14 @@ func (c *connCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			refuse(503, "ks_provider_not_set_up", "GitHub connections through the app are not set up on this service yet; a token works", "ks connect github --token", nil)
 			return
 		}
-		env(201, map[string]any{"state": "st_1", "url": "https://gitlab.com/oauth/authorize?state=st_1", "expires_at": "2099-01-01T00:00:00Z", "poll": "GET /api/v2/connection-starts/st_1",
+		link := "https://gitlab.com/oauth/authorize?state=st_1"
+		if strings.Contains(p, "/github/") {
+			link = "https://github.com/apps/keepstate/installations/new?state=st_1"
+		}
+		if c.startURL != "" {
+			link = c.startURL
+		}
+		env(201, map[string]any{"state": "st_1", "url": link, "expires_at": "2099-01-01T00:00:00Z", "poll": "GET /api/v2/connection-starts/st_1",
 			"note": "open the link in a browser signed in to KeepState as you, and approve KeepState there"})
 	case r.Method == "GET" && p == "/api/v2/connection-starts/st_1":
 		c.startPolls++
@@ -671,6 +685,27 @@ func TestCruiseDraftFromARepository(t *testing.T) {
 	} {
 		if _, _, code := h.run("", args...); code != exitUsage || len(h.c.writes()) != 0 {
 			t.Errorf("%v: %d %v", args[3:], code, h.c.writes())
+		}
+	}
+}
+
+// the link the service gives for a provider's page is opened only if it is that
+// provider's own https page (or the service's own); never userinfo, a port, or
+// another host
+func TestConnectOpensOnlyTheProvidersOwnLink(t *testing.T) {
+	for _, bad := range []string{
+		"http://gitlab.com/oauth/authorize?state=st_1",
+		"https://evil.example/oauth/authorize?state=st_1",
+		"https://gitlab.com.evil.example/oauth/authorize?state=st_1",
+		"https://gitlab.com@evil.example/oauth/authorize?state=st_1",
+		"https://github.com/oauth/authorize?state=st_1", // another provider's host for this provider
+		"https://gitlab.com:8443/oauth/authorize?state=st_1",
+	} {
+		h := newConnHarness(t)
+		h.c.startURL = bad
+		_, errs, code := h.run("", "connect", "gitlab")
+		if code == 0 || strings.Contains(errs, "Opened it in your browser") || h.c.startPollsCount() != 0 {
+			t.Errorf("the link %q was taken: %d\n%s", bad, code, errs)
 		}
 	}
 }
