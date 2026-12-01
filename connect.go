@@ -702,17 +702,18 @@ func hostedSessionRepo(cr hostedCreds, inv *Invocation) {
 		die(repoErr(err, retry, "nothing was placed"))
 	}
 	p := env.Data
-	if p.State == "fetching" && !inv.Bool("no-wait") {
-		progress("fetching %s into session %s; KeepState reads with the connection and never gives it to the session's machine", sanitize(repo), sess.ShortID)
+	if placementRunning(p.State) && !inv.Bool("no-wait") {
+		told := p.State
+		progress(placementProgress(p.State), sanitize(repo), sess.ShortID)
 		bound := placementWait
 		if inv.Set("wait-timeout") {
 			bound = waitBound
 		}
 		deadline := time.Now().Add(bound)
-		for p.State == "fetching" {
+		for placementRunning(p.State) {
 			if time.Now().After(deadline) {
 				fail(&cliError{Code: exitTemporary, Kind: "placement_fetching", WorkStarted: workYes,
-					Message:    fmt.Sprintf("placement %s is still fetching after %s; the service carries on", sanitize(p.ID), bound),
+					Message:    fmt.Sprintf("placement %s is still %s after %s; the service carries on", sanitize(p.ID), sanitize(placementStateWord(p.State)), bound),
 					NextAction: "ks session show " + sess.ShortID})
 			}
 			time.Sleep(waitPoll())
@@ -727,6 +728,10 @@ func hostedSessionRepo(cr hostedCreds, inv *Invocation) {
 				continue // transient; the deadline bounds the wait
 			}
 			p = again.Data
+			if p.State != told && placementRunning(p.State) {
+				told = p.State
+				progress(placementProgress(p.State), sanitize(repo), sess.ShortID)
+			}
 		}
 	}
 	if p.State == "refused" {
@@ -763,6 +768,27 @@ func hostedSessionRepo(cr hostedCreds, inv *Invocation) {
 			outf("through the connection %s\n", sanitize(p.ConnectionID))
 		}
 	})
+}
+
+// placementRunning is a placement that has not ended: waiting for one of the
+// service's fetch slots (each account fetches one repository at a time while
+// others wait) or fetching.
+func placementRunning(state string) bool { return state == "fetching" || state == "waiting" }
+
+func placementStateWord(state string) string {
+	if state == "waiting" {
+		return "waiting for a fetch slot"
+	}
+	return "fetching"
+}
+
+// placementProgress is the progress line for a running placement; its two
+// arguments are the repository and the session.
+func placementProgress(state string) string {
+	if state == "waiting" {
+		return "waiting for a fetch slot for %s into session %s; the service fetches one repository at a time for each account while others wait, and the fetch starts when it is your turn"
+	}
+	return "fetching %s into session %s; KeepState reads with the connection and never gives it to the session's machine"
 }
 
 func placementNotes(p repoPlacement) {
