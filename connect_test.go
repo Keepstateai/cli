@@ -101,6 +101,9 @@ func (c *connCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		link := "https://gitlab.com/oauth/authorize?state=st_1"
+		if strings.Contains(p, "/github/") {
+			link = "https://github.com/apps/keepstate/installations/new?state=st_1"
+		}
 		if c.startURL != "" {
 			link = c.startURL
 		}

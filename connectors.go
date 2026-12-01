@@ -188,8 +188,8 @@ func connectBySignIn(cr hostedCreds, c connectorRow) {
 		die(connectorsOffErr(err, "nothing was connected"))
 	}
 	st := env.Data
-	if st.Attempt == "" || !strings.HasPrefix(st.URL, "https://") {
-		fail(&cliError{Code: exitFailed, Kind: "connect_link_missing", Message: "the service named no https link to approve the connection at; nothing was connected"})
+	if st.Attempt == "" || !approvalLinkOK(st.URL, cr, "accounts.google.com") {
+		fail(&cliError{Code: exitFailed, Kind: "connect_link_missing", Message: "the service named no https link on the vendor's own page to approve the connection at; nothing was connected"})
 	}
 	// the link and the note on stderr, so --json stdout is the outcome alone
 	fmt.Fprintf(os.Stderr, "Open this link to connect %s:\n  %s\n", sanitize(c.Name), sanitize(st.URL))
@@ -438,4 +438,28 @@ func hostedSessionConnectorsSet(cr hostedCreds, inv *Invocation) {
 		}
 		outf("session %s now may use: %s\n", sess.ShortID, connectorNames(env.Data.Connectors))
 	})
+}
+
+// approvalLinkOK says whether a link the service gave is safe to print as one
+// to open and to open: https, no user name or password, no port, no fragment,
+// and a host that is exactly one the caller names (a provider's own page) or
+// the service's own host. A link that fails is never shown as one to open.
+func approvalLinkOK(raw string, cr hostedCreds, vendors ...string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" || u.Opaque != "" || strings.ContainsAny(raw, " \\\t\r\n") {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if u.Port() != "" || host == "" {
+		return false
+	}
+	for _, v := range vendors {
+		if host == strings.ToLower(v) {
+			return true
+		}
+	}
+	if own, err := url.Parse(cr.CTL); err == nil && own.Hostname() != "" && host == strings.ToLower(own.Hostname()) {
+		return true
+	}
+	return false
 }

@@ -395,6 +395,17 @@ type connectStartPoll struct {
 	Connection *repoConnection `json:"connection,omitempty"`
 }
 
+// providerLinkHost is the one host a provider's approval or install page is on.
+func providerLinkHost(provider string) string {
+	switch provider {
+	case "github":
+		return "github.com"
+	case "gitlab":
+		return "gitlab.com"
+	}
+	return ""
+}
+
 func connectThroughBrowser(cr hostedCreds, inv *Invocation, org, provider string) {
 	var env struct {
 		Data connectStart `json:"data"`
@@ -403,7 +414,7 @@ func connectThroughBrowser(cr hostedCreds, inv *Invocation, org, provider string
 		die(repoErr(err, "", "nothing was connected"))
 	}
 	st := env.Data
-	if st.State == "" || !strings.HasPrefix(st.URL, "https://") {
+	if st.State == "" || !approvalLinkOK(st.URL, cr, providerLinkHost(provider)) {
 		fail(&cliError{Code: exitFailed, Kind: "connect_link_missing", Message: "the service named no https link to approve the connection at; nothing was connected"})
 	}
 	// the link and the note on stderr, so --json stdout is the outcome alone
