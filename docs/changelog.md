@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The Claude Code plugin now runs `@keepstateai/cli@0.1.54`.
+
 ## v0.1.54 (2026-12-02)
 
 - `ks session repo` follows a placement that waits for a fetch slot. The service fetches one repository at a time for each account, and any number of accounts at once; a second fetch from the same account waits its turn. While it waits, the client says "waiting for a fetch slot" and keeps following until the fetch starts and the repository is placed, as it does for a fetch. `--no-wait` returns at once, as before.
