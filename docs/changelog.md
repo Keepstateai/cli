@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.53 (2026-12-02)
+## v0.1.54 (2026-12-02)
 
 - `ks session repo` follows a placement that waits for a fetch slot. The service fetches one repository at a time for each account, and any number of accounts at once; a second fetch from the same account waits its turn. While it waits, the client says "waiting for a fetch slot" and keeps following until the fetch starts and the repository is placed, as it does for a fetch. `--no-wait` returns at once, as before.
 - `ks connector add` also connects a service that works by signing in at the vendor: the client opens the vendor's own sign-in page, and `ks connector remove` revokes that sign-in once you confirm it by naming the connector. Connectors are not turned on in the service yet: until they are, these verbs say so and change nothing.
