@@ -112,7 +112,7 @@ func (c *signInCtl) did(prefix string) int {
 
 func signInSetup(t *testing.T) (*signInCtl, string, string, string, []string) {
 	t.Helper()
-	c := &signInCtl{link: "https://accounts.example.com/o/oauth2/v2/auth?state=abc", end: "connected"}
+	c := &signInCtl{link: "https://accounts.google.com/o/oauth2/v2/auth?state=abc", end: "connected"}
 	syncFixture(t, &c.mu)
 	srv := httptest.NewServer(c)
 	t.Cleanup(srv.Close)
@@ -127,7 +127,7 @@ func TestConnectorAddSignsInAtTheVendorAndNeverAsksForAKey(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("add: %d\n%s%s", code, out, errs)
 	}
-	for _, want := range []string{"https://accounts.example.com/o/oauth2/v2/auth?state=abc", "approve KeepState at Google", "Waiting for the approval"} {
+	for _, want := range []string{"https://accounts.google.com/o/oauth2/v2/auth?state=abc", "approve KeepState at Google", "Waiting for the approval"} {
 		if !strings.Contains(errs, want) {
 			t.Errorf("stderr lacks %q:\n%s", want, errs)
 		}
@@ -174,18 +174,35 @@ func TestConnectorAddSaysHowARefusedOrExpiredSignInEnded(t *testing.T) {
 	}
 }
 
-func TestConnectorAddOpensOnlyAnHTTPSLink(t *testing.T) {
+func TestConnectorAddOpensOnlyTheVendorsOwnHTTPSLink(t *testing.T) {
+	for _, bad := range []string{
+		"http://accounts.google.com/o/oauth2/v2/auth?state=abc",
+		"javascript:alert(1)",
+		"https://evil.example/o/oauth2/v2/auth?state=abc",
+		"https://accounts.google.com.evil.example/o/oauth2/v2/auth?state=abc",
+		"https://accounts.google.com@evil.example/o/oauth2/v2/auth?state=abc",
+		"https://user:pass@accounts.google.com/o/oauth2/v2/auth?state=abc",
+		"https://accounts.google.com:8443/o/oauth2/v2/auth?state=abc",
+		"https://accounts.google.com\\@evil.example/",
+		"//accounts.google.com/o/oauth2/v2/auth",
+	} {
+		c, bin, cfg, dir, env := signInSetup(t)
+		c.link = bad
+		_, errs, code := execWithStdin(t, bin, cfg, dir, env, "", "connector", "add", "gmail")
+		if code == 0 || strings.Contains(errs, "Opened it in your browser") || !strings.Contains(errs, "nothing was connected") || c.did("GET /api/v2/connector-starts/") != 0 {
+			t.Errorf("the link %q was taken: %d\n%s", bad, code, errs)
+		}
+		if strings.Contains(errs, "evil.example") {
+			t.Errorf("a refused link was printed as one to open: %s", errs)
+		}
+	}
+	// the vendor's own page is taken
 	c, bin, cfg, dir, env := signInSetup(t)
-	c.link = "http://accounts.example.com/o/oauth2/v2/auth?state=abc"
 	_, errs, code := execWithStdin(t, bin, cfg, dir, env, "", "connector", "add", "gmail")
-	if code == 0 || strings.Contains(errs, "Opened it in your browser") || !strings.Contains(errs, "nothing was connected") || c.did("GET /api/v2/connector-starts/") != 0 {
-		t.Errorf("a link that is not https: %d\n%s", code, errs)
+	if code != 0 || !strings.Contains(errs, "https://accounts.google.com/o/oauth2/v2/auth?state=abc") {
+		t.Errorf("the vendor's link: %d\n%s", code, errs)
 	}
-	c.link = "javascript:alert(1)"
-	_, errs, code = execWithStdin(t, bin, cfg, dir, env, "", "connector", "add", "gmail")
-	if code == 0 || strings.Contains(errs, "javascript:") && strings.Contains(errs, "Opened") {
-		t.Errorf("a script link: %d\n%s", code, errs)
-	}
+	_ = c
 }
 
 func TestConnectorListSaysWhichSignInsNeedConnectingAgain(t *testing.T) {
