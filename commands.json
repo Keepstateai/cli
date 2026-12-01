@@ -4759,7 +4759,7 @@
    "verb": "key usage",
    "aliases": [],
    "usage": "ks key usage [key] [--period PERIOD]",
-   "summary": "what each key has been used for in a period: tokens in and out, cache tokens and spend, with a total; KeepState's key shows its charge, your own key an estimate at list price (your provider bills you), a Claude plan its tokens only",
+   "summary": "what each key has been used for in a period: tokens in and out, cache tokens and spend, with a total; KeepState's key shows its charge, your own key an estimate at list price (your provider bills you), a plan sign-in its tokens only",
    "status": "available",
    "surface": "hosted",
    "flags": [
