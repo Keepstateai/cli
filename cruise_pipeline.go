@@ -90,6 +90,10 @@ type plPlanRec struct {
 	PipelineID string `json:"pipeline_id"`
 	Code       string `json:"code"`
 	Message    string `json:"message"`
+	// Paid is a plan paid from the person's credit (up to PaidMaxMicroUSD), and Charged what it has charged so far
+	Paid            bool  `json:"paid"`
+	PaidMaxMicroUSD int64 `json:"paid_max_microusd"`
+	ChargedMicroUSD int64 `json:"charged_microusd"`
 }
 
 func decodePipeline(raw json.RawMessage) (*plView, error) {
@@ -261,7 +265,12 @@ func printPipeline(w io.Writer, v *plView) {
 	autoWords(w, "  ", spend)
 	if v.State == "draft" && v.Planner != nil {
 		if m, _ := v.Planner["model"].(string); m != "" {
-			autoWords(w, "  ", "planned by "+m+"; planning is free to you.")
+			if paid, _ := v.Planner["paid"].(bool); paid {
+				charged, _ := v.Planner["charged_microusd"].(float64)
+				autoWords(w, "  ", "planned by "+m+"; this plan was paid from your credit: "+plMoney(int64(charged))+" charged.")
+			} else {
+				autoWords(w, "  ", "planned by "+m+"; planning is free to you.")
+			}
 		}
 	}
 	if v.State == "review" && v.Question != "" {
@@ -332,6 +341,11 @@ func hostedCruisePipelinePlan(cr hostedCreds, inv *Invocation) {
 	default:
 		body["new_project"] = true
 	}
+	if inv.Bool("pay") {
+		// the person's yes to a paid plan, said before anything is sent; it changes nothing while a free plan is left
+		body["pay"] = true
+		progress("--pay: if your free plans are used up, this plan is paid from your credit, at most %s", plMoney(2_500_000))
+	}
 	var env draftEnvelope
 	if err := plPost(cr, pipelinesRoute+"/plan", body, &env); err != nil {
 		die(err)
@@ -342,6 +356,10 @@ func hostedCruisePipelinePlan(cr hostedCreds, inv *Invocation) {
 	}
 	if inv.Bool("no-wait") && rec.State == "planning" {
 		emit(env.Data, func() {
+			if rec.Paid {
+				outf("planning %s started; it takes a minute or two and is paid from your credit: at most %s, only what the planner uses\nNext: ks cruise pipeline show %s\n", rec.ID, plMoney(rec.PaidMaxMicroUSD), rec.ID)
+				return
+			}
 			outf("planning %s started; it takes a minute or two and is free to you\nNext: ks cruise pipeline show %s\n", rec.ID, rec.ID)
 		})
 		return

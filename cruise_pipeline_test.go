@@ -422,3 +422,31 @@ func TestCruisePipelinePlanThatNeverAnswersSaysWhatToCheck(t *testing.T) {
 		t.Fatalf("the sends were %v, want three under one key", keys)
 	}
 }
+
+// --pay is the person's yes to a paid plan: sent as pay true only when given, said before anything is sent,
+// and the plan card of a paid plan says it was paid; a refusal after the free plans passes the service's words on.
+func TestCruisePipelinePlanPayIsSentOnlyWhenGiven(t *testing.T) {
+	f, bin, cfg := startPipeFake(t, "draft")
+	if out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "plan", "--goal", "g", "--no-wait"); code != 0 {
+		t.Fatalf("plan: exit %d\n%s%s", code, out, errs)
+	}
+	if b := f.body("POST /api/v2/pipelines/plan"); b["pay"] != nil {
+		t.Fatalf("a plan with no --pay carries pay: %v", b)
+	}
+	out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "plan", "--goal", "g", "--pay", "--no-wait")
+	if code != 0 {
+		t.Fatalf("plan --pay: exit %d\n%s%s", code, out, errs)
+	}
+	if b := f.body("POST /api/v2/pipelines/plan"); b["pay"] != true {
+		t.Fatalf("--pay did not send pay true: %v", b)
+	}
+	if !strings.Contains(errs, "paid from your credit, at most $2.50") {
+		t.Fatalf("--pay did not say what it would cost before sending:\n%s", errs)
+	}
+	f.view["planner"] = map[string]any{"model": "claude-opus-5-5", "paid": true, "charged_microusd": float64(123456)}
+	out, errs, code = ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "show", fakePipelineID)
+	flat := strings.Join(strings.Fields(out), " ")
+	if code != 0 || !strings.Contains(flat, "this plan was paid from your credit: $0.12 charged") || strings.Contains(flat, "planning is free to you") {
+		t.Fatalf("the paid plan's card: exit %d\n%s%s", code, out, errs)
+	}
+}
