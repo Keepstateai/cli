@@ -4772,7 +4772,7 @@
   {
    "verb": "cruise pipeline plan",
    "aliases": [],
-   "usage": "ks cruise pipeline plan [--goal TEXT] [--level LEVEL] [--cap DOLLARS] [--dir DIR] [--draft DRAFT] [--no-wait]",
+   "usage": "ks cruise pipeline plan [--goal TEXT] [--level LEVEL] [--cap DOLLARS] [--dir DIR] [--draft DRAFT] [--pay] [--no-wait]",
    "summary": "have a plan suggested for a goal: the stages, the model and budget of each, what done means for each and what cannot be checked; the quality slider is --level",
    "status": "available",
    "surface": "hosted",
@@ -4796,6 +4796,10 @@
     {
      "flag": "--draft DRAFT",
      "summary": "start from the files of a ready draft"
+    },
+    {
+     "flag": "--pay",
+     "summary": "when your free plans are used up, plan anyway and pay for it from your credit: at most $2.50, and only what the planner uses is charged; without --pay a plan after the free ones is refused and nothing is charged"
     },
     {
      "flag": "--no-wait",

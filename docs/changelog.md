@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The Claude Code plugin now runs `@keepstateai/cli@0.1.54`.
+- `ks cruise pipeline plan --pay` plans for up to $2.50 from your credit when your free plans are used up (ten in any 24 hours, or the day's free planning). Only what the planner uses is charged, at the managed price; without `--pay` such a plan is refused and nothing is charged, and the refusal says so. The plan card of a paid plan says it was paid and what it charged. A service that does not offer paid plans yet refuses the request as it did before.
 
 ## v0.1.54 (2026-12-02)
 
