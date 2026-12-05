@@ -37,6 +37,11 @@ type interopCtl struct {
 	freeTier  bool                        // provisioning answers ks_free_tier_one_session
 	noMachine bool                        // provisioning makes no machine, and the session reads failed after it
 	ends      int
+	// addsWhileWorking answers a send with mode add as joined to the running
+	// instruction; noModes is a control plane before the choice, which
+	// refuses the field
+	addsWhileWorking bool
+	noModes          bool
 }
 
 func newInteropCtl() *interopCtl {
@@ -220,8 +225,26 @@ func (c *interopCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		env(200, map[string]any{"session_id": sid, "agent_id": strings.Replace(sid, "session_", "agent_", 1), "ready": false, "supervised": true, "agent_activity": "starting",
 			"note": "supervised", "phases": []any{map[string]any{"phase": "start_agent", "done": true, "detail": "running"}}})
 	case r.Method == "POST" && strings.HasSuffix(p, "/tasks"):
+		var sent struct {
+			Mode *string `json:"mode"`
+		}
+		_ = json.Unmarshal(b, &sent)
+		if c.noModes && sent.Mode != nil {
+			refuse(400, "ks_body_unknown_field", `the request body carries a field this route does not take: json: unknown field "mode"`)
+			return
+		}
+		if c.addsWhileWorking && sent.Mode != nil && *sent.Mode == "add" {
+			env(201, map[string]any{"id": "task_running", "state": "running", "queue_seq": 1, "replayed": false, "sent_as": "addition",
+				"addition": map[string]any{"id": "addition_1", "task_id": "task_running", "state": "pending"},
+				"note":     "added to the instruction in progress; the agent takes it in at its next step"})
+			return
+		}
 		c.tasks++
-		env(201, map[string]any{"id": fmt.Sprintf("task_%d", c.tasks), "state": "queued", "queue_seq": c.tasks, "replayed": false})
+		doc := map[string]any{"id": fmt.Sprintf("task_%d", c.tasks), "state": "queued", "queue_seq": c.tasks, "replayed": false}
+		if sent.Mode != nil {
+			doc["sent_as"] = "instruction"
+		}
+		env(201, doc)
 	case r.Method == "GET" && strings.HasPrefix(p, "/api/v2/tasks/"):
 		env(200, map[string]any{"id": strings.TrimPrefix(p, "/api/v2/tasks/"), "state": c.taskState})
 	case r.Method == "GET" && strings.HasPrefix(p, "/api/v2/agents/") && strings.HasSuffix(p, "/status"):
