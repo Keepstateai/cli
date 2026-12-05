@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `ks agent send` while the agent is working adds the words to the instruction in progress, where the agent's runner can take a message mid-task (as Claude Code takes a message typed while it works): the service records it first and the agent takes it in at its next step. `--next` queues it as the next instruction instead. A runner that cannot take one (Codex) gets it as the next instruction, and the answer says so. A control plane from before this choice is sent the instruction as before, and it queues.
 - The Claude Code plugin now runs `@keepstateai/cli@0.1.54`.
 
 ## v0.1.54 (2026-12-02)

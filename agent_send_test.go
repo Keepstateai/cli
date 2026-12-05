@@ -80,3 +80,54 @@ func TestAgentSendQueuesBehindAPermissionRequest(t *testing.T) {
 		t.Fatal("a send decided a permission request")
 	}
 }
+
+// While the agent works, a send is added to the instruction in progress
+// (mode add); --next queues it; a control plane before the choice refuses the
+// field, accepts nothing, and the same submission is sent as before.
+func TestAgentSendAddsToTheRunningInstructionAndNextQueues(t *testing.T) {
+	c := newInteropCtl()
+	c.status["agent_1"] = []string{"working"}
+	c.addsWhileWorking = true
+	_, _, run := interopEnv(t, c)
+	if _, errs, code := run([]string{"KS_CALLER_ID=lead"}, "agent", "run", "--bg", "--outlive-parent", "--name", "busy", "first"); code != 0 {
+		t.Fatalf("run: %d %s", code, errs)
+	}
+	out, errs, code := run([]string{"KS_CALLER_ID=lead"}, "agent", "send", "busy", "also the README")
+	if code != 0 || !strings.Contains(out, "added to task task_running for busy, which is running") {
+		t.Fatalf("a send while working: %d\n%s%s", code, out, errs)
+	}
+	modes := func() []string {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		var m []string
+		for _, r := range c.reqs {
+			if strings.HasPrefix(r, "POST /api/v2/agents/agent_1/tasks") && !strings.Contains(r, "first") {
+				var b struct {
+					Mode string `json:"mode"`
+				}
+				_ = json.Unmarshal([]byte(r[strings.Index(r, "{"):]), &b)
+				m = append(m, b.Mode)
+			}
+		}
+		return m
+	}
+	out, errs, code = run([]string{"KS_CALLER_ID=lead"}, "agent", "send", "busy", "after it", "--next")
+	if code != 0 || !strings.Contains(out, "sent: task") {
+		t.Fatalf("send --next: %d\n%s%s", code, out, errs)
+	}
+	if got := strings.Join(modes(), ","); got != "add,next" {
+		t.Fatalf("the sends named modes %q, want add then next", got)
+	}
+
+	old := newInteropCtl()
+	old.status["agent_1"] = []string{"working"}
+	old.noModes = true
+	_, _, run2 := interopEnv(t, old)
+	if _, errs, code := run2([]string{"KS_CALLER_ID=lead"}, "agent", "run", "--bg", "--outlive-parent", "--name", "busy", "first"); code != 0 {
+		t.Fatalf("run: %d %s", code, errs)
+	}
+	out, errs, code = run2([]string{"KS_CALLER_ID=lead"}, "agent", "send", "busy", "more")
+	if code != 0 || !strings.Contains(out, "sent: task") {
+		t.Fatalf("a send to a control plane before the choice: %d\n%s%s", code, out, errs)
+	}
+}

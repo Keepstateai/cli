@@ -1,7 +1,14 @@
 // agent_send.go: ks agent send, an instruction from one agent (or a person)
 // to another.
 //
-//	ks agent send <name> <text> [--if idle|working] [--wait] [--timeout S]
+//	ks agent send <name> <text> [--next] [--if idle|working] [--wait] [--timeout S]
+//
+// While the agent is working on an instruction, the words are ADDED to that
+// instruction where its runner can take a message mid-task (as Claude Code
+// takes a message typed while it works); --next queues them as the next
+// instruction instead. A runner that cannot take one queues it, and the
+// answer says so. A control plane that does not know the choice is sent the
+// instruction as before, and it queues.
 //
 // Unlike ks agent tell, every send is a new instruction: a fresh submission
 // id each call, so sending the same words twice queues them twice, which is
@@ -72,7 +79,19 @@ func hostedAgentSend(cr hostedCreds, inv *Invocation) {
 	if err != nil {
 		die(err)
 	}
-	t, resolved, err := sendInstruction(cr, a.ID, sid, map[string]any{"submission_id": sid, "text": taggedText(caller, text)})
+	mode := "add"
+	if inv.Bool("next") {
+		mode = "next"
+	}
+	body := map[string]any{"submission_id": sid, "text": taggedText(caller, text), "mode": mode}
+	t, resolved, err := sendInstruction(cr, a.ID, sid, body)
+	var unknown *hostedErr
+	if err != nil && errors.As(err, &unknown) && unknown.Type == "ks_body_unknown_field" && strings.Contains(unknown.Message, "mode") {
+		// a control plane before the choice refused the field and accepted
+		// nothing: the same submission, as every send was before, queues
+		delete(body, "mode")
+		t, resolved, err = sendInstruction(cr, a.ID, sid, body)
+	}
 	if resolved {
 		progress("accepted: the service holds submission %s (resolved after a lost acknowledgement)", sid)
 	}
@@ -86,8 +105,16 @@ func hostedAgentSend(cr hostedCreds, inv *Invocation) {
 		die(err)
 	}
 	behind := st.State == "blocked" && st.Kind == "permission"
+	added := t.SentAs == "addition"
 	doc := map[string]any{"agent": a.ID, "name": firstNonEmpty(a.Name, name), "session": sessionID, "submission_id": sid, "task": t.taskRow,
-		"from": caller.Label, "caller": caller.ID, "held": t.Runtime != nil, "runtime": t.Runtime, "waits_behind_permission": behind}
+		"from": caller.Label, "caller": caller.ID, "held": t.Runtime != nil, "runtime": t.Runtime, "waits_behind_permission": behind && !added,
+		"sent_as": firstNonEmpty(t.SentAs, "instruction"), "added_to_running": added}
+	if t.Addition != nil {
+		doc["addition"] = t.Addition
+	}
+	if t.Note != "" {
+		doc["note"] = t.Note
+	}
 	if serr == nil {
 		doc["status_before"] = st
 	}
@@ -99,8 +126,15 @@ func hostedAgentSend(cr hostedCreds, inv *Invocation) {
 		doc["wait"] = w
 	}
 	emit(doc, func() {
-		outf("sent: task %s for %s at queue position %d (%s)\n", t.ID, sanitize(firstNonEmpty(a.Name, name)), t.QueueSeq, figure(t.State))
-		if behind {
+		if added {
+			outf("added to task %s for %s, which is running: it takes the message in at its next step\n", t.ID, sanitize(firstNonEmpty(a.Name, name)))
+		} else {
+			outf("sent: task %s for %s at queue position %d (%s)\n", t.ID, sanitize(firstNonEmpty(a.Name, name)), t.QueueSeq, figure(t.State))
+		}
+		if t.Note != "" && !added {
+			outln("  " + sanitize(t.Note))
+		}
+		if behind && !added {
 			outln("  it waits behind the permission request: " + sanitize(st.Msg))
 			outln("  a person decides that request; this send decided nothing")
 		}

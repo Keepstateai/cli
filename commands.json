@@ -3061,14 +3061,18 @@
   {
    "verb": "agent send",
    "aliases": [],
-   "usage": "ks agent send <name> <text> [--session ID] [--if STATE] [--wait] [--timeout SECONDS]",
-   "summary": "send one more instruction to an agent, tagged with who sent it; every send is new, even with the same words",
+   "usage": "ks agent send <name> <text> [--session ID] [--next] [--if STATE] [--wait] [--timeout SECONDS]",
+   "summary": "send one more instruction to an agent, tagged with who sent it; every send is new, even with the same words; while the agent works it is added to the instruction in progress where its runner can take it",
    "status": "available",
    "surface": "hosted",
    "flags": [
     {
      "flag": "--session ID",
      "summary": "the session the agent lives in; without it, a child this caller started by its name, else this project's binding, else the name across your sessions (one agent, or refused)"
+    },
+    {
+     "flag": "--next",
+     "summary": "queue it as the next instruction even while the agent works, instead of adding it to the instruction in progress"
     },
     {
      "flag": "--if STATE",

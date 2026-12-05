@@ -159,6 +159,14 @@ type taskRow struct {
 type submittedTask struct {
 	taskRow
 	Replayed bool `json:"replayed"`
+	// SentAs is the service's word for what a send with a mode became:
+	// "addition" (it joined the instruction running now) or "instruction";
+	// Note says why a running instruction did not take it; Addition is the
+	// message's own record when it joined. Empty from a service that predates
+	// them, or for a send that named no mode.
+	SentAs   string         `json:"sent_as,omitempty"`
+	Note     string         `json:"note,omitempty"`
+	Addition map[string]any `json:"addition,omitempty"`
 	// Runtime is present only when the session is not running (KS-041): the
 	// instruction is accepted and HELD, the session was not woken, and
 	// NextAction names the explicit action that would run it.
