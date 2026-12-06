@@ -1165,6 +1165,7 @@ var registry = []*Command{
 			{Name: "take-control", Kind: flagBool, Summary: "take the control lease from the window that holds it; without it a held agent is refused, never taken"},
 			{Name: "view", Kind: flagBool, Summary: "open a watching window: it follows the agent and steers nothing, so it opens beside a window that holds control and never takes it"},
 			{Name: "no-follow", Kind: flagBool, Summary: "print the window's current state and exit, following nothing"},
+			{Name: "verbose", Kind: flagBool, Summary: "show every tool step the agent takes as its own line; on a terminal a run of steps is otherwise one live line, then one summary line (a pipe or a file always gets one line per step)"},
 			{Name: "resume", Kind: flagBool, Summary: "if the session is saved and stopped, resume it (runtime is charged again) and then open; without it a stopped session is never woken"},
 			{Name: "project", Kind: flagString, Value: "PROJECT", Summary: "narrow a search by name to one project (without --session)"},
 		},

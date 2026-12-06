@@ -629,7 +629,7 @@
   {
    "verb": "agent open",
    "aliases": [],
-   "usage": "ks agent open <name> [--session ID] [--take-control] [--view] [--no-follow] [--resume] [--project PROJECT]",
+   "usage": "ks agent open <name> [--session ID] [--take-control] [--view] [--no-follow] [--verbose] [--resume] [--project PROJECT]",
    "summary": "the agent window: its state, then its events as they happen",
    "status": "available",
    "surface": "hosted",
@@ -650,6 +650,10 @@
     {
      "flag": "--no-follow",
      "summary": "print the window's current state and exit, following nothing"
+    },
+    {
+     "flag": "--verbose",
+     "summary": "show every tool step the agent takes as its own line; on a terminal a run of steps is otherwise one live line, then one summary line (a pipe or a file always gets one line per step)"
     },
     {
      "flag": "--resume",

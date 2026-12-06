@@ -245,9 +245,9 @@ func TestAppConversationReadsLikeAChat(t *testing.T) {
 		shown         bool
 	}{
 		{`{"type":"agent.transcript","kind":"assistant_text","text":"Found it.\nPatching now."}`, "main   Found it.\n       Patching now.", true},
-		{`{"type":"agent.transcript","kind":"tool_started","tool_name":"Bash","text":"go test ./..."}`, "  ⎿ Bash: go test ./...", true},
-		{`{"type":"agent.transcript","kind":"tool_finished","tool_name":"Bash","text":"ok"}`, "  ✓ Bash", true},
-		{`{"type":"agent.transcript","kind":"tool_finished","tool_name":"Bash","failed":true,"text":"exit 1"}`, "  ✗ Bash: exit 1", true},
+		{`{"type":"agent.transcript","kind":"tool_started","tool_name":"Bash","text":"go test ./..."}`, "  ⎿ Running tests", true},
+		{`{"type":"agent.transcript","kind":"tool_finished","tool_name":"Bash","text":"ok"}`, "  ✓ Running a command", true},
+		{`{"type":"agent.transcript","kind":"tool_finished","tool_name":"Bash","failed":true,"text":"exit 1"}`, "  ✗ Running a command: exit 1", true},
 		// this person's own message was shown on Enter; not twice
 		{`{"type":"agent.transcript","kind":"instruction","author_type":"human","author_id":"acct_me","text":"fix it"}`, "", false},
 		{`{"type":"agent.transcript","kind":"instruction","author_type":"agent","author_id":"agent_2","text":"check this"}`, "agent agent_2", true},

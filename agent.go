@@ -1037,12 +1037,13 @@ func hostedAgentOpen(cr hostedCreds, inv *Invocation) {
 	// agent: the conversation they opened the window to read had already
 	// been written to the journal. This renders the tail of it, marked as
 	// history so nothing on the screen pretends to be arriving now.
-	showBacklog(cr, sess, w.Resume.AfterSeq)
+	act := newActivityPrinter(os.Stdout, !out.json && !inv.Bool("verbose") && stdoutIsTerminal())
+	showBacklog(cr, sess, w.Resume.AfterSeq, act)
 	for _, ap := range pending {
 		emitLine(map[string]any{"type": "approval_pending", "approval": ap}, approvalHuman(ap, inWindowDecision(ap)))
 	}
 	win := &liveWindow{sess: sess, agent: a, lease: w.Lease}
-	followAgent(cr, win, w)
+	followAgent(cr, win, w, act)
 }
 
 // agentResumeArgv is the command that reopens an agent's window, for a
@@ -1091,7 +1092,7 @@ const backlogMax = 30
 // effort in exactly one direction: a journal that cannot be read costs the
 // screen its history and SAYS so, and is never rendered as an agent that
 // has said nothing.
-func showBacklog(cr hostedCreds, sess inventoryRow, upto int64) {
+func showBacklog(cr hostedCreds, sess inventoryRow, upto int64, act *activityPrinter) {
 	if upto <= 0 {
 		return
 	}
@@ -1107,9 +1108,18 @@ func showBacklog(cr hostedCreds, sess inventoryRow, upto int64) {
 		progress("... %d earlier entries are in the journal and are not printed here (ks agent history <name> shows them)", total-len(past))
 	}
 	progress("--- what already happened (history; nothing below is arriving now) ---")
+	// a run of tool steps is one summary line on a terminal, as it is live
+	quiet := newActivityPrinter(act.w, act.live)
+	quiet.draw = false
 	for _, e := range past {
+		if quiet.step(e) {
+			continue
+		}
+		quiet.endOf(e)
+		quiet.flush()
 		emitLine(e, agentEventFull(e))
 	}
+	quiet.flush()
 	progress("--- live from here ---")
 }
 
@@ -1123,7 +1133,7 @@ func showBacklog(cr hostedCreds, sess inventoryRow, upto int64) {
 // detaching is what was asked for. The signal is watched on its own
 // goroutine because the reader blocks on the stream rather than polling,
 // which is the one difference from the wait loop in operations.go.
-func followAgent(cr hostedCreds, win *liveWindow, w *agentWindow) {
+func followAgent(cr hostedCreds, win *liveWindow, w *agentWindow, act *activityPrinter) {
 	sess := win.sess
 	// the window reads whole lines in the terminal's ordinary mode; its
 	// settings are saved anyway and put back on every way out (KS-033), and
@@ -1145,6 +1155,7 @@ func followAgent(cr hostedCreds, win *liveWindow, w *agentWindow) {
 		// window does, so the next window (herdr's resume command after its
 		// server restarts, an hc run, a new tab) opens at once instead of
 		// being refused until the lease runs out
+		act.flush()
 		win.releaseControl(cr)
 		status.leave()
 		stopSizes()
@@ -1195,6 +1206,13 @@ func followAgent(cr hostedCreds, win *liveWindow, w *agentWindow) {
 			if json.Unmarshal(data, &e) != nil {
 				return false
 			}
+			// a tool step joins the live line of its run; anything else prints the
+			// run's summary first (toolactivity.go activityPrinter)
+			if act.step(e) {
+				return false
+			}
+			act.endOf(e)
+			act.flush()
 			emitLine(e, agentEventLine(e))
 			// KS-031: a runner that stopped mid-instruction gets a screen,
 			// and the window never carries on as if the agent were working
@@ -1204,10 +1222,12 @@ func followAgent(cr hostedCreds, win *liveWindow, w *agentWindow) {
 		case "reconnecting":
 			// the service is being replaced (a deploy): the window waits
 			// and carries on from where it was; nothing is lost
+			act.flush()
 			progress("the service is restarting; reconnecting from event %d, nothing is missed", cursorOf(data))
 		case "reconnected":
 			progress("reconnected; following from event %d", cursorOf(data))
 		case "end":
+			act.flush()
 			progress("the stream ended; the agent keeps working")
 			return true
 		}
@@ -1298,22 +1318,10 @@ func transcriptText(t transcriptEntry, full bool) string {
 			who = "from " + who
 		}
 		body = fmt.Sprintf("[%s, consultation %s] %s", who, notRecorded(t.ConsultationID), body)
-	case "tool_started":
+	case "tool_started", "tool_finished":
+		// a step said as what it did, never the tool alone (toolactivity.go stepLine)
 		mark = "tool"
-		body = orUnnamedTool(t.ToolName) + " started"
-		if s := firstLineOf(t.Text); s != "" {
-			body += ": " + s
-		}
-	case "tool_finished":
-		mark = "tool"
-		outcome := "finished"
-		if t.Failed {
-			outcome = "FAILED"
-		}
-		body = orUnnamedTool(t.ToolName) + " " + outcome
-		if s := firstLineOf(t.Text); s != "" {
-			body += ": " + s
-		}
+		body = stepLine(t)
 	case "runner_lifecycle":
 		mark = "runner"
 	default:
