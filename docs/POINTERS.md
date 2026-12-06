@@ -55,6 +55,7 @@ its file.
 ## Agent
 
 - Resolving a session and an agent: `agent.go` `agentSession`, `resolveAgent`, `fetchAgents`. Window: `agent_view.go`; send and tell: `agent_send.go`; stop: `agent_stop.go`; queue and tasks: `tasks.go`; recovery: `recovery.go`; approvals: `approvals.go`.
+- The agent's tool steps, said as what they did: `toolactivity.go` `toolLabel` (the rules, the same as the console's), `toolCommandLabel`, `toolCmdRule`, `shellSegments`, `toolClean` (one line, capped, credential shapes replaced); the run model `toolActivity` (`add`, `stop`, `summary`, `failures`, `live`); `ks agent open` draws a run as one live line then a summary on a terminal (`activityPrinter`, wired in `agent.go` `hostedAgentOpen`, `showBacklog`, `followAgent`; `--verbose`, a pipe or a file get `stepLine` per step); the app keeps a run in `toolactivity.go` `appRun` and draws its line with `appterm.go` `setActivity`. Tests in `toolactivity_test.go` `TestToolStepsAreNamedByWhatTheyDid`; the mutations are in `ks092_test.go` `ks092Mutations`.
 
 ## Claude plan sign-in
 

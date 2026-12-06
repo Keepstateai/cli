@@ -140,20 +140,9 @@ func historyEntry(e journalEvent, agentID, agentName, account string) (who, text
 		case "advice":
 			return "advice from " + notRecorded(t.AuthorID), body + clipped + " (consultation " + notRecorded(t.ConsultationID) + ", unverified)", true
 		case "tool_started":
-			s := orUnnamedTool(t.ToolName) + " started"
-			if d := firstLineOf(t.Text); d != "" {
-				s += ": " + d
-			}
-			return "tool", s, true
+			return "tool", stepLine(*t), true
 		case "tool_finished":
-			outcome := "finished"
-			if t.Failed {
-				outcome = "FAILED"
-			}
-			s := orUnnamedTool(t.ToolName) + " " + outcome
-			if d := firstLineOf(t.Text); d != "" {
-				s += ": " + d
-			}
+			s := stepLine(*t)
 			if hint := consultRefusalHint(t.Text); hint != "" {
 				s += " -- " + hint
 			}

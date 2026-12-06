@@ -235,6 +235,7 @@ func appWindow(cr hostedCreds, scr *screen, keys <-chan keyEvent, sess inventory
 		}()
 	}
 	defer func() { appFlash = nil }()
+	defer scr.setActivity("") // the run's line belongs to this window
 	refresh = func() {
 		v, err := fetchLiveView(cr, a.ID)
 		pending, perr := fetchPendingApprovals(cr, agentSessionID(sess))
@@ -277,6 +278,7 @@ func appWindow(cr hostedCreds, scr *screen, keys <-chan keyEvent, sess inventory
 	}()
 	// the agent's status as terminal status while its window is open
 	status := newStatusEmitter(scr.raw, a.Name, agentResumeArgv(a.Name, sess.ShortID))
+	run := &appRun{}
 	go func() {
 		_ = streamEventsWith(cr, agentSessionID(sess), w.Resume.AfterSeq, status.active(), func(kind string, data []byte) bool {
 			if leaving.Load() {
@@ -294,8 +296,18 @@ func appWindow(cr hostedCreds, scr *screen, keys <-chan keyEvent, sess inventory
 				var e journalEvent
 				if json.Unmarshal(data, &e) == nil {
 					markSeen(cr, a.ID, e.StreamSeq)
-					if line, ok := appEventLine(e, a.Name, cr.AccountID); ok {
-						scr.Print(line)
+					// a run of tool steps is one live line, then one summary line
+					// (toolactivity.go appRun); the agent's words stay between runs
+					if done, joined := run.take(e, appTerminalWidth()); joined {
+						scr.setActivity(appActivityLive(run.g))
+					} else {
+						if done != "" {
+							scr.setActivity("")
+							scr.Print(done)
+						}
+						if line, ok := appEventLine(e, a.Name, cr.AccountID); ok {
+							scr.Print(line)
+						}
 					}
 					if c := appRecoveryCard(e, a.Name, sess.ShortID); c != nil {
 						scr.Print(strings.Join(c, "\n"))
@@ -671,24 +683,23 @@ func appEventLine(e journalEvent, agentName, account string) (string, bool) {
 			}
 			who, _ := attribution(*t)
 			return "\n" + strings.Join(wrapHang(th.info(sanitize(fmt.Sprintf("%-6s", who)))+" ", "       ", sanitize(strings.TrimRight(t.Text, "\n")), width), "\n"), true
+		// one step on its own, said as what it did (a run of them is one summary
+		// line in the window: toolactivity.go appRun)
 		case "tool_started":
-			s := orUnnamedTool(t.ToolName)
-			if d := firstLineOf(t.Text); d != "" {
-				s += ": " + d
-			}
-			return strings.Join(wrapHang("  "+th.dim("⎿")+" ", "    ", th.dim(sanitize(s)), width), "\n"), true
+			label, _, _, _ := toolLabel(t.ToolName, t.Text)
+			return strings.Join(wrapHang("  "+th.dim("⎿")+" ", "    ", th.dim(label), width), "\n"), true
 		case "tool_finished":
 			mark := th.ok(iconDone)
 			if t.Failed {
 				mark = th.bad(iconFailed)
 			}
-			s := orUnnamedTool(t.ToolName)
+			s, _, _, _ := toolLabel(t.ToolName, "")
 			if t.Failed {
 				if d := firstLineOf(t.Text); d != "" {
-					s += ": " + d
+					s += ": " + toolClean(d, 160, true)
 				}
 			}
-			return strings.Join(wrapHang("  "+mark+" ", "    ", th.dim(sanitize(s)), width), "\n"), true
+			return strings.Join(wrapHang("  "+mark+" ", "    ", th.dim(s), width), "\n"), true
 		default:
 			return strings.Join(wrapHang("  ", "  ", th.dim(sanitize(transcriptLine(*t))), width), "\n"), true
 		}
@@ -847,10 +858,21 @@ func appBacklog(cr hostedCreds, scr *screen, sess inventoryRow, a agentRow, upto
 		}
 	}
 	var lines []string
+	run := &appRun{}
 	for _, e := range past {
+		done, joined := run.take(e, width)
+		if joined {
+			continue
+		}
+		if done != "" {
+			lines = append(lines, done)
+		}
 		if l, ok := appEventLine(e, agentName, cr.AccountID); ok {
 			lines = append(lines, l)
 		}
+	}
+	if done := run.end(width); done != "" {
+		lines = append(lines, done)
 	}
 	if len(lines) > backlogMax {
 		scr.Print(dimNotice("…", toneDim, fmt.Sprintf("%d earlier lines are not shown here. /agent history shows the whole conversation.", len(lines)-backlogMax), width))

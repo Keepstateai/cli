@@ -42,7 +42,7 @@ func TestAgentHistoryPrintsTheWholeConversationInAnySessionState(t *testing.T) {
 		t.Fatalf("exit %d\n%s%s", code, out, errs)
 	}
 	for _, want := range []string{"you", "run the tests", "then lint everything", "main", "On it.", "Second line of the answer.",
-		"Bash started", "agt_rev00001 asked: is the migration reversible?", "advice from agt_rev00001", "yes, if you keep the down script",
+		"started  Running tests (Bash): go test ./...", "done     Running tests (Bash)", "agt_rev00001 asked: is the migration reversible?", "advice from agt_rev00001", "yes, if you keep the down script",
 		"model changed from claude-haiku-4-5-20251001 to claude-sonnet-5", "from the next resume", "paused"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the history lacks %q:\n%s", want, out)

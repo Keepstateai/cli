@@ -265,13 +265,14 @@ type screen struct {
 	width  func() int
 	height func() int
 
-	// the live region, top to bottom: box, rule, input, status
-	box    []string
-	prompt string
-	input  []rune
-	cursor int
-	status string
-	hint   string
+	// the live region, top to bottom: the agent's run of steps, box, rule, input, status
+	activity string
+	box      []string
+	prompt   string
+	input    []rune
+	cursor   int
+	status   string
+	hint     string
 
 	drawn     int // rows of the live region currently on screen
 	cursorRow int // the row of the live region the cursor sits on
@@ -313,6 +314,9 @@ func (s *screen) draw() {
 	}
 	width := s.width()
 	var rows []string
+	if s.activity != "" { // the step the agent is on, while a run of them goes on
+		rows = append(rows, fitWidth(s.activity, width))
+	}
 	if len(s.box) > 0 && s.prompt != "" { // a prompt in the window stands apart
 		rows = append(rows, "")
 	}
@@ -554,3 +558,6 @@ func (s *screen) inputEmpty() bool {
 func (s *screen) setStatus(t string) { s.update(func() { s.status = t }) }
 func (s *screen) setHint(t string)   { s.update(func() { s.hint = t }) }
 func (s *screen) setBox(b []string)  { s.update(func() { s.box = b }) }
+
+// setActivity shows the agent's current step above the rest of the live region.
+func (s *screen) setActivity(t string) { s.update(func() { s.activity = t }) }

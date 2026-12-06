@@ -53,7 +53,7 @@ func TestConsultRefusalsReadPlainly(t *testing.T) {
 	} {
 		line := transcriptLine(transcriptEntry{Kind: "tool_finished", ToolName: "mcp__ks__consult", Failed: true,
 			Text: "the consultation was refused, so nothing was asked of reviewer/main: " + code + ": ..."})
-		if !strings.Contains(line, "FAILED") || !strings.Contains(line, want) {
+		if !strings.Contains(line, "failed") || !strings.Contains(line, want) {
 			t.Errorf("%s: %q", code, line)
 		}
 	}

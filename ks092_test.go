@@ -66,6 +66,19 @@ var ks092Mutations = []mutation{
 		"\tif b == 0x1b && len(m.hold) > 0 {\n",
 		"\tif false && b == 0x1b && len(m.hold) > 0 {\n",
 		"TestMaskerReadsThePrefixAcrossCodesAndHidesTheToken|TestMaskerShowsABitOfTextThatOnlyLooksLikeThePrefixExactlyAsItCame"},
+	// the agent's tool steps (toolactivity.go)
+	{"tool steps: a command is named by its tool again (\"Bash\" forty times)", "toolactivity.go",
+		"\t\tl, m := toolCommandLabel(cmd)\n",
+		"\t\tl, m := name, false\n",
+		"TestToolStepsAreNamedByWhatTheyDid"},
+	{"tool steps: every step is its own line on a terminal again", "toolactivity.go",
+		"\tif !p.live {\n\t\treturn false\n\t}\n",
+		"\tif true {\n\t\treturn false\n\t}\n",
+		"TestToolActivityOnATerminalIsOneLiveLineThenASummary"},
+	{"tool steps: a run's summary hides its failures", "toolactivity.go",
+		"\t\tparts = append(parts, fmt.Sprintf(\"%d failed\", m.failed))\n",
+		"\t\t_ = m.failed\n",
+		"TestARunOfToolStepsIsOneSummary|TestToolActivityOnATerminalIsOneLiveLineThenASummary"},
 }
 
 // copyTree copies the module (no .git) so a mutation never touches this one.
