@@ -132,7 +132,22 @@ func hostedError(method, path string, resp *http.Response, raw []byte) error {
 			return &hostedErr{Status: resp.StatusCode, Message: s, Mutation: mut, Raw: raw}
 		}
 	}
-	return &hostedErr{Status: resp.StatusCode, Message: fmt.Sprintf("%s %s: %s: %s", method, path, resp.Status, strings.TrimSpace(string(raw))), Mutation: mut, Raw: raw}
+	return &hostedErr{Status: resp.StatusCode, Message: fmt.Sprintf("%s %s: %s: %s", method, path, resp.Status, plainBody(raw)), Mutation: mut, Raw: raw}
+}
+
+// plainBody is an answer's body as one short plain line: a web page (the
+// service's console answers an unknown route with its page) is never shown,
+// and any other text is cut at 300 characters.
+func plainBody(raw []byte) string {
+	t := strings.TrimSpace(string(raw))
+	low := strings.ToLower(t)
+	if strings.HasPrefix(low, "<") || strings.Contains(low, "<html") || strings.Contains(low, "<!doctype") {
+		return "the service answered with a web page, not an answer"
+	}
+	if r := []rune(t); len(r) > 300 {
+		t = string(r[:300]) + "..."
+	}
+	return t
 }
 
 // hostedCall makes an authenticated broker request. path is like
