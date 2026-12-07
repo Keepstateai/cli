@@ -68,3 +68,44 @@ func TestSessionAgentsListsTheHelpersAndSaysWhenThereAreNone(t *testing.T) {
 		t.Fatalf("json: %d\n%s", code, out)
 	}
 }
+
+// A service that does not have the route answers its console page with a 404:
+// the client says so in plain words and never prints the page.
+func TestSessionAgentsSaysPlainlyWhenTheServiceLacksTheRoute(t *testing.T) {
+	c := &subagentsCtl{}
+	syncFixture(t, &c.mu)
+	inner := http.Handler(c)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/subagents") {
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(404)
+			fmt.Fprint(w, "<!doctype html><title>KeepState console</title><style>:root{--a:1}</style>")
+			return
+		}
+		inner.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	bin, cfg := buildAndAuth(t, srv)
+	out, errOut, code := auditExec(t, bin, cfg, project(t), fastEnv(cfg), "session", "agents", "fleetsub")
+	all := out + errOut
+	if code == 0 || !strings.Contains(all, "Sub-agent view is not available on this service yet") {
+		t.Fatalf("want the plain line: %d\n%s", code, all)
+	}
+	if strings.Contains(all, "<") || strings.Contains(all, "doctype") || strings.Contains(all, "style") {
+		t.Fatalf("a web page was printed:\n%s", all)
+	}
+}
+
+func TestPlainBodyNeverShowsAWebPage(t *testing.T) {
+	for _, in := range []string{"<!doctype html><title>x</title>", "  <html><body>hi</body></html>", "Not Found <!DOCTYPE html>"} {
+		if got := plainBody([]byte(in)); strings.Contains(got, "<") || !strings.Contains(got, "web page") {
+			t.Errorf("%q -> %q", in, got)
+		}
+	}
+	if got := plainBody([]byte("plain words")); got != "plain words" {
+		t.Errorf("plain text changed: %q", got)
+	}
+	if got := plainBody([]byte(strings.Repeat("x", 1000))); len([]rune(got)) > 304 {
+		t.Errorf("long text not cut: %d", len(got))
+	}
+}

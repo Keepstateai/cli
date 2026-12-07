@@ -9,6 +9,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -42,6 +43,11 @@ func hostedSessionAgents(cr hostedCreds, inv *Invocation) {
 		Data subagentsData `json:"data"`
 	}
 	if err := hostedCall(cr, "GET", "/api/v2/sessions/"+url.PathEscape(agentSessionID(sess))+"/subagents", nil, &env); err != nil {
+		var he *hostedErr
+		if errors.As(err, &he) && he.Status == 404 {
+			fail(&cliError{Code: exitFailed, Kind: "session_agents_unavailable", WorkStarted: workNo,
+				Message: "Sub-agent view is not available on this service yet. Nothing was changed"})
+		}
 		die(err)
 	}
 	d := env.Data
