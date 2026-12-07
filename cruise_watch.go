@@ -94,6 +94,33 @@ type jobLiveStatus struct {
 	Cleanup *liveCleanup `json:"cleanup"`
 	// KS-078: present only once accepted
 	Result *liveResult `json:"result"`
+	// present only while the job runs or is being checked: spend so far and
+	// the signs of life, in the service's own words
+	Live *jobLive `json:"live"`
+}
+
+type jobLive struct {
+	Active     bool   `json:"active"`
+	Quiet      bool   `json:"quiet"`
+	Words      string `json:"words"`
+	SpendWords string `json:"spend_words"`
+}
+
+// liveLines are the two lines a running job adds to its status: whether it is
+// working (or silent) and what it has spent so far. The client words nothing
+// itself; an empty answer prints nothing.
+func liveLines(l *jobLive) []string {
+	if l == nil {
+		return nil
+	}
+	var out []string
+	if l.Words != "" {
+		out = append(out, "  activity       "+sanitize(l.Words))
+	}
+	if l.SpendWords != "" {
+		out = append(out, "  spend so far   "+sanitize(l.SpendWords))
+	}
+	return out
 }
 
 type jobEventRow struct {
@@ -150,6 +177,7 @@ func liveStatusLines(s jobLiveStatus) []string {
 	} else {
 		out = append(out, "  verifier       no result pending")
 	}
+	out = append(out, liveLines(s.Live)...)
 	if sp := s.LastSavePoint; sp != nil {
 		out = append(out, fmt.Sprintf("  last save      %s (attempt %s, at %s)", sp.CheckpointID, notRecorded(sp.AttemptID), figure(sp.TS)))
 	} else {

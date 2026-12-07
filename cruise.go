@@ -1486,11 +1486,23 @@ func cruiseStatus(inv *Invocation) {
 		cruiseWatch(c, jstr(job, "id"))
 		return
 	}
+	// a job that is running or being checked also says whether it is working
+	// and what it has spent so far (the status answer's live part)
+	var live *jobLive
+	if st := jstr(job, "state"); st == "running" || st == "verifying" {
+		if s, err := fetchJobStatus(c, jstr(job, "id")); err == nil && s.Live != nil {
+			live = s.Live
+			job["live"] = live
+		}
+	}
 	emit(job, func() {
 		if org := currentContext(c); org != "" {
 			outf("Context: organization %s\n", org)
 		}
 		printJob(job)
+		for _, l := range liveLines(live) {
+			outln(l)
+		}
 	})
 }
 
