@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `ks session agents SESSION` lists the helper agents the session's main agent started (its Task or Agent tool): those running now, with what each does, how long it has run and the latest tool it used, and the latest that ended with their outcome. The console shows the same as a strip above the message box. It changes nothing. The agent's own machine reports helpers from the next session image on; a session on an earlier image lists none.
 - The Claude Code plugin now runs `@keepstateai/cli@0.1.54`.
 
 ## v0.1.54 (2026-12-02)
