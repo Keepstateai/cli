@@ -1740,7 +1740,7 @@ var registry = []*Command{
 		Args:     []Arg{{Name: "receipt", Required: true}},
 		Nothing:  "Nothing was verified.", Run: cruiseVerify},
 	{Path: []string{"cruise", "approve"}, Summary: "lock the draft, binding the upload selection, the check's inputs and one provider key per ladder provider into the digest", Surface: "hosted",
-		Flags:    []Flag{{Name: "key", Kind: flagList, Value: "PROVIDER=KEY", Summary: "the key to bind for a provider with several enabled keys (repeatable)"}},
+		Flags:    []Flag{{Name: "key", Kind: flagList, Value: "PROVIDER=KEY", Summary: "the key a provider uses: a key id or alias, or keepstate for KeepState's key, paid from your credit; with none named the account default decides (repeatable)"}},
 		Effects:  "reads your provider keys (one request), writes the binding into .keepstate/cruise.json -- the upload selection digest, the check and its inputs digest, and the provider key and key version per provider the ladder uses -- then locks its digest in .keepstate/cruise.lock; a run refuses, sending nothing, if any of them changed",
 		Examples: []string{"ks cruise approve", "ks cruise approve --key anthropic=vlt_0123abcd"},
 		Nothing:  "Nothing was approved.", Run: cruiseApprove},

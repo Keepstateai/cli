@@ -314,6 +314,9 @@ type fakeCtl struct {
 	keyAt    string // the anthropic key's created_at (KS-074: a rotation changes it)
 	dropped  string // a model the catalog no longer lists (KS-075)
 	keyOff   bool   // the anthropic key is disabled
+	keyNone  bool   // the account holds no key at all
+	mkServed bool   // the account's model keys are served (the default and the offer)
+	mkHouse  bool   // the account's default for anthropic is KeepState's key
 	put      []byte // the last PUT /api/jobs/{id}/workspace body (KS-001 workspace PUT)
 	puts     int
 	putFault string // "state", "mismatch", "role": the upload route's typed refusal
@@ -368,13 +371,31 @@ func (f *fakeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"default_ladder": embeddedModels.DefaultLadder, "models": models, "note": "catalog data, never a charge"}})
 	case r.Method == "GET" && r.URL.Path == "/api/v2/keys":
 		f.mu.Lock()
-		at, off := f.keyAt, f.keyOff
+		at, off, none := f.keyAt, f.keyOff, f.keyNone
 		f.mu.Unlock()
 		if at == "" {
 			at = "2026-09-01T00:00:00Z"
 		}
+		if none {
+			writeJSON(map[string]any{"schema_version": 2, "data": map[string]any{"items": []any{}}})
+			return
+		}
 		writeJSON(map[string]any{"schema_version": 2, "data": map[string]any{"items": []any{
 			map[string]any{"id": "vlt_anthropic1", "provider": "anthropic", "alias": "dev", "last4": "abcd", "enabled": !off, "revision": 1, "created_at": at}}}})
+	case r.Method == "GET" && r.URL.Path == "/api/v2/account/model-keys":
+		f.mu.Lock()
+		served, house := f.mkServed, f.mkHouse
+		f.mu.Unlock()
+		if !served {
+			w.WriteHeader(404)
+			return
+		}
+		def := "own"
+		if house {
+			def = "managed"
+		}
+		writeJSON(map[string]any{"schema_version": 2, "data": map[string]any{"defaults": map[string]string{"anthropic": def}, "revision": 1,
+			"managed": map[string]any{"available": true, "providers": map[string]any{"anthropic": map[string]any{"standing": "offered", "spread_pct": 10}}}}})
 	case r.Method == "POST" && r.URL.Path == "/api/v2/preflight":
 		f.mu.Lock()
 		block := f.pfBlock
@@ -618,7 +639,7 @@ func TestCruiseInitApproveRun(t *testing.T) {
 		t.Fatalf("lock %s: %v", lkRaw, err)
 	}
 	// KS-074: approve reads the provider keys it binds, and nothing else
-	if got := f.seen(); len(got) != 2 || got[0] != "GET /api/v2/models" || got[1] != "GET /api/v2/keys" {
+	if got := f.seen(); len(got) != 3 || got[0] != "GET /api/v2/models" || got[1] != "GET /api/v2/keys" || got[2] != "GET /api/v2/account/model-keys" {
 		t.Fatalf("approve made requests: %v", got)
 	}
 	f.mu.Lock()

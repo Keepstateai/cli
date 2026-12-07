@@ -175,3 +175,102 @@ func parseKeyFlags(list []string) (map[string]string, error) {
 	}
 	return out, nil
 }
+
+// houseKeyWords is how a provider that runs on KeepState's key is said.
+func houseKeyWords(p string) string {
+	return fmt.Sprintf("%s: KeepState's key, paid from your credit", p)
+}
+
+// planCruiseKeys decides, per ladder provider, whose key the approval binds.
+// --key P=keepstate picks KeepState's key; --key P=KEY (or own) picks an own
+// key; with nothing named the account's default for P decides, and an
+// account that holds no enabled key of its own for P runs on KeepState's key
+// when it is offered. KeepState's key binds no vault key (the service reads
+// the absence as that choice); the rest bind one as chooseRoutes does. doc is
+// the account's model keys, nil when the service keeps none.
+func planCruiseKeys(keys []customerKey, providers []string, named map[string]string, doc *modelKeysDoc) (routes []any, house []string, err error) {
+	var own []string
+	ownNamed := map[string]string{}
+	var problems []string
+	for _, p := range providers {
+		want := named[p]
+		holds := false
+		for _, k := range keys {
+			if k.Provider == p && k.Enabled {
+				holds = true
+			}
+		}
+		useHouse := false
+		switch {
+		case want == keepstateKeyArg:
+			useHouse = true
+		case want != "" && want != ownKeyArg:
+			ownNamed[p] = want
+		case want == "" && doc != nil && doc.defaultFor(p) == "managed":
+			useHouse = true
+		case want == "" && !holds && doc != nil:
+			if _, ok := doc.offered(p); ok {
+				useHouse = true
+			}
+		}
+		if useHouse {
+			if doc == nil {
+				problems = append(problems, fmt.Sprintf("%s: this service offers no KeepState key. Use your own key (ks key add --provider %s)", p, p))
+				continue
+			}
+			if _, ok := doc.offered(p); !ok {
+				problems = append(problems, fmt.Sprintf("%s: KeepState's key cannot serve it now (%s). Use your own key: --key %s=KEY", p, doc.notOfferedWhy(p), p))
+				continue
+			}
+			house = append(house, p)
+			continue
+		}
+		own = append(own, p)
+	}
+	r, rerr := chooseRoutes(keys, own, ownNamed)
+	if rerr != nil {
+		problems = append(problems, rerr.Error())
+	}
+	if len(problems) > 0 {
+		return nil, nil, errors.New(strings.Join(problems, "; "))
+	}
+	return r, house, nil
+}
+
+// cruiseKeysWords lists whose key each provider uses: the bound keys, then
+// the providers on KeepState's key.
+func cruiseKeysWords(routes []any, house []string) string {
+	parts := []string{}
+	if len(routes) > 0 {
+		parts = append(parts, routesWords(routes))
+	}
+	for _, p := range house {
+		parts = append(parts, p+"=KeepState's key")
+	}
+	return strings.Join(parts, ", ")
+}
+
+// jobKeyLine says whose key a job's providers call, read from the approved
+// manifest: a provider the approval binds no key for runs on KeepState's key.
+func jobKeyLine(manifest map[string]any) string {
+	if manifest == nil || manifest["binding_version"] == nil {
+		return ""
+	}
+	bound := map[string]string{}
+	rs, _ := manifest["routes"].([]any)
+	for _, x := range rs {
+		r, _ := x.(map[string]any)
+		p, _ := r["provider"].(string)
+		id, _ := r["key_id"].(string)
+		bound[p] = id
+	}
+	var parts []string
+	for _, p := range bindingProviders(manifest) {
+		if id := bound[p]; id != "" {
+			parts = append(parts, p+": your own key "+sanitize(id))
+		} else {
+			parts = append(parts, houseKeyWords(p))
+		}
+	}
+	return strings.Join(parts, "; ")
+}

@@ -1051,7 +1051,11 @@ func cruiseApprove(inv *Invocation) {
 	if note := cruiseContextNote(c); note != "" {
 		progress("%s", note)
 	}
-	routes, rerr := chooseRoutes(keys, bindingProviders(m), named)
+	var mkDoc *modelKeysDoc
+	if currentContext(c) == "" { // an organization's jobs bind the organization's keys
+		mkDoc, _ = fetchModelKeysAt(c, modelKeysPath) // not served or unreadable: own keys only
+	}
+	routes, house, rerr := planCruiseKeys(keys, bindingProviders(m), named, mkDoc)
 	if rerr != nil {
 		die(&cliError{Code: exitUsage, Kind: "route_unbound", Message: "the approval binds one provider key per provider the ladder uses: " + rerr.Error() + ". Nothing was approved"})
 	}
@@ -1063,6 +1067,9 @@ func cruiseApprove(inv *Invocation) {
 	ws["selection_digest"] = sel.Digest
 	ver["inputs_digest"] = inputs
 	ver["check"] = map[string]any{"runner": runner, "paths": []any{}}
+	if routes == nil {
+		routes = []any{} // every provider on KeepState's key: the approval binds none
+	}
 	m["routes"] = routes
 	if err := writeDraft(root, m); err != nil {
 		die(err)
@@ -1076,10 +1083,21 @@ func cruiseApprove(inv *Invocation) {
 	if err := os.WriteFile(filepath.Join(root, cruiseLock), append(b, '\n'), 0o644); err != nil {
 		die(err)
 	}
-	emit(map[string]any{"manifest_sha": sha, "lock": cruiseLock, "version": m["version"], "approved_at": lk.ApprovedAt}, func() {
+	keySrc := map[string]string{}
+	for _, x := range routes {
+		r, _ := x.(map[string]any)
+		keySrc[fmt.Sprint(r["provider"])] = "own"
+	}
+	for _, p := range house {
+		keySrc[p] = "keepstate"
+	}
+	emit(map[string]any{"manifest_sha": sha, "lock": cruiseLock, "version": m["version"], "approved_at": lk.ApprovedAt, "key_sources": keySrc}, func() {
 		outln(sha)
+		for _, p := range house {
+			outln(houseKeyWords(p))
+		}
 		outf("approved: %s locks manifest version %v at %s\n", cruiseLock, m["version"], lk.ApprovedAt)
-		outf("bound: upload selection %s, check %s over inputs %s, keys %s\n", short(sel.Digest), runner, short(inputs), routesWords(routes))
+		outf("bound: upload selection %s, check %s over inputs %s, keys %s\n", short(sel.Digest), runner, short(inputs), cruiseKeysWords(routes, house))
 		outln("next: ks cruise run")
 	})
 }
@@ -1477,6 +1495,9 @@ func printJob(job map[string]any) {
 	outf("goal: %s\n", jstr(job, "goal"))
 
 	manifest, _ := job["manifest"].(map[string]any)
+	if l := jobKeyLine(manifest); l != "" {
+		outf("keys: %s\n", l)
+	}
 	ladder, _ := manifest["ladder"].([]any)
 	if pos, ok := jnum(job, "ladder_pos"); ok && len(ladder) > 0 {
 		model := "unavailable"
