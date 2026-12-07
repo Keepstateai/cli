@@ -254,7 +254,7 @@
    "flags": [
     {
      "flag": "--key PROVIDER=KEY",
-     "summary": "the key to bind for a provider with several enabled keys (repeatable)"
+     "summary": "the key a provider uses: a key id or alias, or keepstate for KeepState's key, paid from your credit; with none named the account default decides (repeatable)"
     }
    ]
   },
