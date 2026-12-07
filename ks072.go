@@ -94,7 +94,7 @@ func ks072Discover(files map[string]string, links []string) discovery {
 	}
 	d := discovery{Ecosystems: map[string]*ecoInputs{}, WithTests: []string{}, Symlinks: append([]string{}, links...)}
 	for name, e := range eco {
-		if len(e.Tests) > 0 {
+		if len(e.Tests) > 0 && runners.byName(name) {
 			d.Ecosystems[name] = e
 			d.WithTests = append(d.WithTests, name)
 		}
