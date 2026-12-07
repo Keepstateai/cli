@@ -1053,9 +1053,13 @@ func cruiseApprove(inv *Invocation) {
 	}
 	var mkDoc *modelKeysDoc
 	if currentContext(c) == "" { // an organization's jobs bind the organization's keys
-		mkDoc, _ = fetchModelKeysAt(c, modelKeysPath) // not served or unreadable: own keys only
+		var merr error
+		mkDoc, merr = fetchModelKeysAt(c, modelKeysPath)
+		if merr != nil && !errors.Is(merr, errModelKeysNotServed) {
+			die(&cliError{Code: exitFailed, Kind: "keys_unreadable", Message: "your account's default key could not be read, so it is not known whose key this job would use. Nothing was approved; try again", NextAction: "ks key default"})
+		}
 	}
-	routes, house, rerr := planCruiseKeys(keys, bindingProviders(m), named, mkDoc)
+	routes, house, rerr := planCruiseKeys(keys, bindingProviders(m), named, mkDoc, currentContext(c) != "")
 	if rerr != nil {
 		die(&cliError{Code: exitUsage, Kind: "route_unbound", Message: "the approval binds one provider key per provider the ladder uses: " + rerr.Error() + ". Nothing was approved"})
 	}

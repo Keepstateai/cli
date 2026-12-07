@@ -316,6 +316,7 @@ type fakeCtl struct {
 	keyOff   bool   // the anthropic key is disabled
 	keyNone  bool   // the account holds no key at all
 	mkServed bool   // the account's model keys are served (the default and the offer)
+	mkFail   bool   // the model-keys read fails
 	mkHouse  bool   // the account's default for anthropic is KeepState's key
 	put      []byte // the last PUT /api/jobs/{id}/workspace body (KS-001 workspace PUT)
 	puts     int
@@ -384,8 +385,12 @@ func (f *fakeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			map[string]any{"id": "vlt_anthropic1", "provider": "anthropic", "alias": "dev", "last4": "abcd", "enabled": !off, "revision": 1, "created_at": at}}}})
 	case r.Method == "GET" && r.URL.Path == "/api/v2/account/model-keys":
 		f.mu.Lock()
-		served, house := f.mkServed, f.mkHouse
+		served, house, failing := f.mkServed, f.mkHouse, f.mkFail
 		f.mu.Unlock()
+		if failing {
+			w.WriteHeader(500)
+			return
+		}
 		if !served {
 			w.WriteHeader(404)
 			return

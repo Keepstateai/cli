@@ -188,7 +188,21 @@ func houseKeyWords(p string) string {
 // when it is offered. KeepState's key binds no vault key (the service reads
 // the absence as that choice); the rest bind one as chooseRoutes does. doc is
 // the account's model keys, nil when the service keeps none.
-func planCruiseKeys(keys []customerKey, providers []string, named map[string]string, doc *modelKeysDoc) (routes []any, house []string, err error) {
+func planCruiseKeys(keys []customerKey, providers []string, named map[string]string, doc *modelKeysDoc, org bool) (routes []any, house []string, err error) {
+	onLadder := map[string]bool{}
+	for _, p := range providers {
+		onLadder[p] = true
+	}
+	var stray []string
+	for p := range named {
+		if !onLadder[p] {
+			stray = append(stray, p)
+		}
+	}
+	if len(stray) > 0 {
+		sort.Strings(stray)
+		return nil, nil, fmt.Errorf("--key names %s, which the ladder does not use (it uses %s)", strings.Join(stray, ", "), strings.Join(providers, ", "))
+	}
 	var own []string
 	ownNamed := map[string]string{}
 	var problems []string
@@ -214,12 +228,16 @@ func planCruiseKeys(keys []customerKey, providers []string, named map[string]str
 			}
 		}
 		if useHouse {
+			if org {
+				problems = append(problems, fmt.Sprintf("%s: an organization's jobs run on the organization's own keys, not KeepState's key. Use --key %s=KEY", p, p))
+				continue
+			}
 			if doc == nil {
 				problems = append(problems, fmt.Sprintf("%s: this service offers no KeepState key. Use your own key (ks key add --provider %s)", p, p))
 				continue
 			}
 			if _, ok := doc.offered(p); !ok {
-				problems = append(problems, fmt.Sprintf("%s: KeepState's key cannot serve it now (%s). Use your own key: --key %s=KEY", p, doc.notOfferedWhy(p), p))
+				problems = append(problems, fmt.Sprintf("%s: KeepState's key cannot serve it now. Use your own key: --key %s=KEY", p, p))
 				continue
 			}
 			house = append(house, p)
@@ -256,20 +274,30 @@ func jobKeyLine(manifest map[string]any) string {
 	if manifest == nil || manifest["binding_version"] == nil {
 		return ""
 	}
+	// only the current binding format says an unbound provider is KeepState's
+	current := manifest["binding_version"] == float64(cruiseBindingVersion)
+	if _, ok := manifest["routes"].([]any); !ok {
+		current = false
+	}
 	bound := map[string]string{}
 	rs, _ := manifest["routes"].([]any)
 	for _, x := range rs {
 		r, _ := x.(map[string]any)
 		p, _ := r["provider"].(string)
 		id, _ := r["key_id"].(string)
+		if p == "" || id == "" {
+			current = false // a malformed route says nothing about KeepState
+		}
 		bound[p] = id
 	}
 	var parts []string
 	for _, p := range bindingProviders(manifest) {
 		if id := bound[p]; id != "" {
 			parts = append(parts, p+": your own key "+sanitize(id))
-		} else {
+		} else if current {
 			parts = append(parts, houseKeyWords(p))
+		} else {
+			parts = append(parts, p+": key unknown")
 		}
 	}
 	return strings.Join(parts, "; ")
