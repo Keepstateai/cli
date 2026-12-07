@@ -28,7 +28,7 @@ func approveWith(t *testing.T, set func(f *fakeCtl), args ...string) (*fakeCtl, 
 
 func TestApproveDefaultKeepStateBindsNoVaultKey(t *testing.T) {
 	_, out, errs, code, routes := approveWith(t, func(f *fakeCtl) { f.mkServed, f.mkHouse = true, true })
-	if code != 0 || routes != "" || !strings.Contains(out, "anthropic: KeepState's key, paid from your credit") || strings.Contains(out, "vlt_anthropic1") {
+	if code != 0 || routes != "anthropic=keepstate" || !strings.Contains(out, "anthropic: KeepState's key, paid from your credit") || strings.Contains(out, "vlt_anthropic1") {
 		t.Fatalf("exit %d routes %q\n%s%s", code, routes, out, errs)
 	}
 }
@@ -42,7 +42,7 @@ func TestApproveDefaultOwnBindsTheKey(t *testing.T) {
 
 func TestApproveExplicitKeepStateOverridesOwnDefault(t *testing.T) {
 	_, out, errs, code, routes := approveWith(t, func(f *fakeCtl) { f.mkServed = true }, "--key", "anthropic=keepstate")
-	if code != 0 || routes != "" || !strings.Contains(out, "anthropic: KeepState's key, paid from your credit") {
+	if code != 0 || routes != "anthropic=keepstate" || !strings.Contains(out, "anthropic: KeepState's key, paid from your credit") {
 		t.Fatalf("exit %d routes %q\n%s%s", code, routes, out, errs)
 	}
 }
@@ -56,7 +56,7 @@ func TestApproveExplicitVaultKeyOverridesKeepStateDefault(t *testing.T) {
 
 func TestApproveNoKeyUsesKeepStateAndIsNotRefused(t *testing.T) {
 	_, out, errs, code, routes := approveWith(t, func(f *fakeCtl) { f.mkServed, f.keyNone = true, true })
-	if code != 0 || routes != "" || !strings.Contains(out, "anthropic: KeepState's key, paid from your credit") {
+	if code != 0 || routes != "anthropic=keepstate" || !strings.Contains(out, "anthropic: KeepState's key, paid from your credit") {
 		t.Fatalf("exit %d routes %q\n%s%s", code, routes, out, errs)
 	}
 }
@@ -106,21 +106,42 @@ func TestRefusalNeverCarriesTheServiceNote(t *testing.T) {
 }
 
 func TestStatusNamesTheKeySource(t *testing.T) {
-	house := map[string]any{"binding_version": float64(1), "ladder": []any{map[string]any{"family": "anthropic", "model": "x"}}, "routes": []any{}}
-	if l := jobKeyLine(house); l != "anthropic: KeepState's key, paid from your credit" {
-		t.Fatalf("house: %q", l)
+	ladder := []any{map[string]any{"family": "anthropic", "model": "x"}}
+	job := func(routes any, ks any) map[string]any {
+		m := map[string]any{"binding_version": float64(1), "ladder": ladder}
+		if routes != nil {
+			m["routes"] = routes
+		}
+		j := map[string]any{"manifest": m}
+		if ks != nil {
+			j["key_sources"] = ks
+		}
+		return j
 	}
-	own := map[string]any{"binding_version": float64(1), "ladder": house["ladder"], "routes": []any{map[string]any{"provider": "anthropic", "key_id": "vlt_a"}}}
-	for _, legacy := range []map[string]any{
-		{"binding_version": float64(0), "ladder": house["ladder"]},
-		{"binding_version": float64(1), "ladder": house["ladder"]},
-		{"binding_version": float64(1), "ladder": house["ladder"], "routes": []any{map[string]any{"provider": "anthropic"}}},
-	} {
-		if l := jobKeyLine(legacy); strings.Contains(l, "KeepState") || !strings.Contains(l, "unknown") {
-			t.Fatalf("legacy: %q", l)
+	houseRoute := []any{map[string]any{"provider": "anthropic", "key_id": "keepstate", "key_created_at": "keepstate"}}
+	ownRoute := []any{map[string]any{"provider": "anthropic", "key_id": "vlt_a"}}
+	cases := []struct {
+		name string
+		j    map[string]any
+		want string
+	}{
+		{"keepstate route", job(houseRoute, nil), "anthropic: KeepState's key, paid from your credit"},
+		{"own route", job(ownRoute, nil), "anthropic: your own key vlt_a"},
+		{"empty routes are legacy", job([]any{}, nil), "anthropic: key unknown"},
+		{"no routes", job(nil, nil), "anthropic: key unknown"},
+		{"malformed route", job([]any{map[string]any{"provider": "anthropic"}}, nil), "anthropic: key unknown"},
+		{"service says house", job([]any{}, map[string]any{"anthropic": "house"}), "anthropic: KeepState's key, paid from your credit"},
+		{"service says own", job([]any{}, map[string]any{"anthropic": "own"}), "anthropic: your own key"},
+	}
+	for _, c := range cases {
+		if l := jobKeyLine(c.j); l != c.want {
+			t.Errorf("%s: %q, want %q", c.name, l, c.want)
 		}
 	}
-	if l := jobKeyLine(own); l != "anthropic: your own key vlt_a" {
-		t.Fatalf("own: %q", l)
+}
+
+func TestRunDoesNotTreatTheKeepStateRouteAsAChangedKey(t *testing.T) {
+	if ch := routeChanges(nil, []any{map[string]any{"provider": "anthropic", "key_id": "keepstate", "key_created_at": "keepstate"}}); len(ch) != 0 {
+		t.Fatalf("%v", ch)
 	}
 }

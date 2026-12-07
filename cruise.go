@@ -1476,6 +1476,12 @@ func cruiseStatus(inv *Invocation) {
 	} else {
 		job = fetchJob(c, id)
 	}
+	if id := jstr(job, "id"); id != "" && job["key_sources"] == nil { // which key paid, when the service says
+		var st map[string]any
+		if hostedCall(c, "GET", inContext(c, "/api/jobs/"+id+"/status"), nil, &st) == nil && st["key_sources"] != nil {
+			job["key_sources"] = st["key_sources"]
+		}
+	}
 	if inv.Bool("watch") {
 		cruiseWatch(c, jstr(job, "id"))
 		return
@@ -1499,7 +1505,7 @@ func printJob(job map[string]any) {
 	outf("goal: %s\n", jstr(job, "goal"))
 
 	manifest, _ := job["manifest"].(map[string]any)
-	if l := jobKeyLine(manifest); l != "" {
+	if l := jobKeyLine(job); l != "" {
 		outf("keys: %s\n", l)
 	}
 	ladder, _ := manifest["ladder"].([]any)

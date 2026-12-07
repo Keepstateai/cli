@@ -144,6 +144,9 @@ func routeChanges(keys []customerKey, routes []any) []string {
 		p, _ := r["provider"].(string)
 		id, _ := r["key_id"].(string)
 		at, _ := r["key_created_at"].(string)
+		if id == keepstateKeyArg {
+			continue // an approved choice of KeepState's key holds no vault key to change
+		}
 		var k *customerKey
 		for i := range keys {
 			if keys[i].ID == id {
@@ -204,6 +207,7 @@ func planCruiseKeys(keys []customerKey, providers []string, named map[string]str
 		return nil, nil, fmt.Errorf("--key names %s, which the ladder does not use (it uses %s)", strings.Join(stray, ", "), strings.Join(providers, ", "))
 	}
 	var own []string
+	var houseRoutes []any
 	ownNamed := map[string]string{}
 	var problems []string
 	for _, p := range providers {
@@ -241,6 +245,7 @@ func planCruiseKeys(keys []customerKey, providers []string, named map[string]str
 				continue
 			}
 			house = append(house, p)
+			houseRoutes = append(houseRoutes, map[string]any{"provider": p, "key_id": keepstateKeyArg, "key_created_at": keepstateKeyArg})
 			continue
 		}
 		own = append(own, p)
@@ -252,15 +257,21 @@ func planCruiseKeys(keys []customerKey, providers []string, named map[string]str
 	if len(problems) > 0 {
 		return nil, nil, errors.New(strings.Join(problems, "; "))
 	}
-	return r, house, nil
+	return append(r, houseRoutes...), house, nil
 }
 
 // cruiseKeysWords lists whose key each provider uses: the bound keys, then
 // the providers on KeepState's key.
 func cruiseKeysWords(routes []any, house []string) string {
 	parts := []string{}
-	if len(routes) > 0 {
-		parts = append(parts, routesWords(routes))
+	var owned []any
+	for _, x := range routes {
+		if r, _ := x.(map[string]any); r["key_id"] != keepstateKeyArg {
+			owned = append(owned, x)
+		}
+	}
+	if len(owned) > 0 {
+		parts = append(parts, routesWords(owned))
 	}
 	for _, p := range house {
 		parts = append(parts, p+"=KeepState's key")
@@ -268,35 +279,50 @@ func cruiseKeysWords(routes []any, house []string) string {
 	return strings.Join(parts, ", ")
 }
 
-// jobKeyLine says whose key a job's providers call, read from the approved
-// manifest: a provider the approval binds no key for runs on KeepState's key.
-func jobKeyLine(manifest map[string]any) string {
+// jobKeyLine says whose key a job's providers call. The service's key_sources
+// (house or own per provider) win when the status carries them; otherwise the
+// approved manifest says: a route with key_id keepstate is KeepState's key, a
+// bound key is the own key, and a provider with no route is decided by the
+// account default when the job starts, so it reads unknown here.
+func jobKeyLine(job map[string]any) string {
+	manifest, _ := job["manifest"].(map[string]any)
 	if manifest == nil || manifest["binding_version"] == nil {
 		return ""
 	}
-	// only the current binding format says an unbound provider is KeepState's
-	current := manifest["binding_version"] == float64(cruiseBindingVersion)
-	if _, ok := manifest["routes"].([]any); !ok {
-		current = false
-	}
-	bound := map[string]string{}
+	src := map[string]string{}
 	rs, _ := manifest["routes"].([]any)
 	for _, x := range rs {
 		r, _ := x.(map[string]any)
 		p, _ := r["provider"].(string)
 		id, _ := r["key_id"].(string)
-		if p == "" || id == "" {
-			current = false // a malformed route says nothing about KeepState
+		switch {
+		case p == "" || id == "":
+		case id == keepstateKeyArg:
+			src[p] = "house"
+		default:
+			src[p] = "own:" + id
 		}
-		bound[p] = id
+	}
+	if ks, ok := job["key_sources"].(map[string]any); ok {
+		for p, v := range ks {
+			if v == "house" || v == "own" {
+				if cur := src[p]; v == "own" && strings.HasPrefix(cur, "own:") {
+					continue
+				}
+				src[p] = fmt.Sprint(v)
+			}
+		}
 	}
 	var parts []string
 	for _, p := range bindingProviders(manifest) {
-		if id := bound[p]; id != "" {
-			parts = append(parts, p+": your own key "+sanitize(id))
-		} else if current {
+		switch v := src[p]; {
+		case v == "house":
 			parts = append(parts, houseKeyWords(p))
-		} else {
+		case v == "own":
+			parts = append(parts, p+": your own key")
+		case strings.HasPrefix(v, "own:"):
+			parts = append(parts, p+": your own key "+sanitize(strings.TrimPrefix(v, "own:")))
+		default:
 			parts = append(parts, p+": key unknown")
 		}
 	}
