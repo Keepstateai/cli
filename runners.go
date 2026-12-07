@@ -21,17 +21,18 @@ type runnerDef struct {
 		Name string   `json:"name"`
 		Dirs []string `json:"dirs"`
 	} `json:"testInDirs"`
-	ConfigAnywhere   string   `json:"configAnywhere"`
-	ConfigRoot       string   `json:"configRoot"`
-	DepsAnywhere     string   `json:"depsAnywhere"`
-	DepsRoot         string   `json:"depsRoot"`
-	SupportInTestDir string   `json:"supportInTestDir"`
-	TestPath         string   `json:"testPath"`
-	ConfigPath       string   `json:"configPath"`
-	SupportPath      string   `json:"supportPath"`
-	SkipDirs         []string `json:"skipDirs"`
-	RequiresDeps     string   `json:"requiresDeps"`
-	Command          string   `json:"command"`
+	ConfigAnywhere   string    `json:"configAnywhere"`
+	ConfigRoot       string    `json:"configRoot"`
+	DepsAnywhere     string    `json:"depsAnywhere"`
+	DepsRoot         string    `json:"depsRoot"`
+	SupportInTestDir string    `json:"supportInTestDir"`
+	TestPath         string    `json:"testPath"`
+	ConfigPath       string    `json:"configPath"`
+	SupportPath      string    `json:"supportPath"`
+	SkipDirs         []string  `json:"skipDirs"`
+	RequiresDeps     string    `json:"requiresDeps"`
+	Declares         *struct{} `json:"declares"`
+	Command          string    `json:"command"`
 
 	re map[string]*regexp.Regexp
 }
@@ -234,4 +235,17 @@ func (l *runnerList) languages() string {
 		}
 	}
 	return orList(o)
+}
+
+// byName: whether a file-name scan may list the ecosystem as having tests (the
+// service's runnerList.byName): a runner told apart only by what the project
+// declares (vitest) is listed once the list offers it.
+func (l *runnerList) byName(eco string) bool {
+	for i := range l.Ecosystems {
+		e := &l.Ecosystems[i]
+		if e.Ecosystem == eco {
+			return e.Declares == nil || e.Offered
+		}
+	}
+	return true
 }

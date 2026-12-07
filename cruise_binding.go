@@ -35,6 +35,8 @@ func checkRunnerOf(ver map[string]any) string {
 	}
 	cmd, _ := ver["command"].(string)
 	switch {
+	case vitestNamed(cmd):
+		return "vitest"
 	case ks072LegacyPytest.MatchString(cmd):
 		return "pytest"
 	case strings.HasPrefix(cmd, "go test"):

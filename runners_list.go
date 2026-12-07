@@ -241,6 +241,34 @@ const runnersJSON = `{
              "check": {"env": {"BUNDLE_PATH": "{deps}/bundle", "BUNDLE_FROZEN": "true"}}},
    "version": ["bundle", "--version"],
    "command": "bundle exec rspec"
+  },
+  {
+   "ecosystem": "node-vitest",
+   "offered": false,
+   "runner": "vitest",
+   "loopback": true,
+   "writesTree": true,
+   "generated": false,
+   "language": "Node (vitest)",
+   "legacy": false,
+   "declares": {"configFile": "^vitest\\.(config|workspace)\\.[cm]?[jt]s$", "packageName": "vitest"},
+   "test": "^(.*[.\\-_]test|.*\\.spec|test-.*|test)\\.(c|m)?[jt]sx?$",
+   "testInDirs": {"name": "\\.(c|m)?[jt]sx?$", "dirs": ["__tests__", "test"]},
+   "configAnywhere": "^package\\.json$",
+   "configRoot": "^(package\\.json|vitest\\.(config|workspace)\\..*|vite\\.config\\..*|babel\\.config\\..*|\\.babelrc|tsconfig.*\\.json|\\.nvmrc|\\.node-version)$",
+   "depsAnywhere": "^(package-lock\\.json|npm-shrinkwrap\\.json)$",
+   "requiresDeps": "package-lock.json",
+   "argv": ["node", "node_modules/vitest/vitest.mjs", "run", "--reporter=json", "--outputFile={report}"],
+   "defaultPaths": [],
+   "paths": "append",
+   "report": "vitest-json",
+   "fetch": {"lockfiles": "^(package-lock\\.json|npm-shrinkwrap\\.json)$",
+             "argv": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"],
+             "collect": {"node_modules": "node_modules"},
+             "check": {"links": {"node_modules": "{deps}/node_modules"}}},
+   "version": ["node", "--version"],
+   "minVersion": {"major": 22, "pattern": "^v(\\d+)\\.", "why": "vitest is measured on Node 22 or later, the test machine's version"},
+   "command": "npx vitest run"
   }
  ]
 }

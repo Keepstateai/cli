@@ -717,6 +717,8 @@ func cruiseInit(inv *Invocation) {
 	runner := strings.TrimSpace(inv.Str("check"))
 	if named != "" && runner == "" && !ks072LegacyPytest.MatchString(named) {
 		switch {
+		case vitestNamed(named):
+			runner = "vitest"
 		case strings.HasPrefix(named, "go test"):
 			runner = "go"
 		case strings.HasPrefix(named, "npm ") || strings.HasPrefix(named, "node "):
@@ -729,6 +731,13 @@ func cruiseInit(inv *Invocation) {
 			fmt.Fprintf(os.Stderr, "ks cruise init: the verifier runs %s; %q is none of them. Name the runner with --check %s.\n", runners.choices(), named, strings.Join(runners.offered(), "|"))
 			os.Exit(2)
 		}
+	}
+	if vitestImplied(root, files, runner, named) && disc.Ecosystems["node"] != nil {
+		runner = "vitest"
+	}
+	if runner == "vitest" && !vitestDeclared(root, files) {
+		fmt.Fprintln(os.Stderr, "ks cruise init: no vitest in this project (package.json names no vitest, and there is no vitest config at the top). Nothing was written.")
+		os.Exit(2)
 	}
 	chosen, code, serr := ks072Select(disc, runner, named)
 	if serr != nil {
