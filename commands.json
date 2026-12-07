@@ -1829,6 +1829,14 @@
    "surface": "hosted"
   },
   {
+   "verb": "session agents",
+   "aliases": [],
+   "usage": "ks session agents <session>",
+   "summary": "the helper agents the session's main agent started: those running now (what each does, how long, its latest tool) and the latest that ended",
+   "status": "available",
+   "surface": "hosted"
+  },
+  {
    "verb": "project configure",
    "aliases": [],
    "usage": "ks project configure [--project ID] [--session ID] [--file PATH] [--confirm DIGEST]",
