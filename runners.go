@@ -231,7 +231,7 @@ func orList(o []string) string {
 	return strings.Join(o[:len(o)-1], ", ") + " or " + o[len(o)-1]
 }
 
-// choices: "pytest, go, node, cargo or minitest", for a refusal.
+// choices: "pytest, go, node, cargo, minitest or vitest", for a refusal.
 func (l *runnerList) choices() string { return orList(l.offered()) }
 
 // languages: "Python, Go, Node, Rust or Ruby", the offered languages.
