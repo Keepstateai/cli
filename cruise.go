@@ -712,7 +712,7 @@ func cruiseInit(inv *Invocation) {
 	for _, f := range files {
 		shas[f.rel] = hex.EncodeToString(f.sha[:])
 	}
-	disc := ks072Discover(shas, nil)
+	disc := ks072DiscoverRead(shas, nil, rootReader(root), "")
 	named := strings.TrimSpace(inv.Str("tests"))
 	runner := strings.TrimSpace(inv.Str("check"))
 	if named != "" && runner == "" && !ks072LegacyPytest.MatchString(named) {

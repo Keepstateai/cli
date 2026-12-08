@@ -7,8 +7,16 @@ package main
 import (
 	"encoding/json"
 	"regexp"
+	"sort"
 	"strings"
 )
+
+// runnerDeclares: how a project says it uses a runner that shares another's
+// test file names (the service's `declares`).
+type runnerDeclares struct {
+	ConfigFile  string `json:"configFile"`
+	PackageName string `json:"packageName"`
+}
 
 type runnerDef struct {
 	Ecosystem  string `json:"ecosystem"`
@@ -21,18 +29,18 @@ type runnerDef struct {
 		Name string   `json:"name"`
 		Dirs []string `json:"dirs"`
 	} `json:"testInDirs"`
-	ConfigAnywhere   string    `json:"configAnywhere"`
-	ConfigRoot       string    `json:"configRoot"`
-	DepsAnywhere     string    `json:"depsAnywhere"`
-	DepsRoot         string    `json:"depsRoot"`
-	SupportInTestDir string    `json:"supportInTestDir"`
-	TestPath         string    `json:"testPath"`
-	ConfigPath       string    `json:"configPath"`
-	SupportPath      string    `json:"supportPath"`
-	SkipDirs         []string  `json:"skipDirs"`
-	RequiresDeps     string    `json:"requiresDeps"`
-	Declares         *struct{} `json:"declares"`
-	Command          string    `json:"command"`
+	ConfigAnywhere   string          `json:"configAnywhere"`
+	ConfigRoot       string          `json:"configRoot"`
+	DepsAnywhere     string          `json:"depsAnywhere"`
+	DepsRoot         string          `json:"depsRoot"`
+	SupportInTestDir string          `json:"supportInTestDir"`
+	TestPath         string          `json:"testPath"`
+	ConfigPath       string          `json:"configPath"`
+	SupportPath      string          `json:"supportPath"`
+	SkipDirs         []string        `json:"skipDirs"`
+	RequiresDeps     string          `json:"requiresDeps"`
+	Declares         *runnerDeclares `json:"declares"`
+	Command          string          `json:"command"`
 
 	re map[string]*regexp.Regexp
 }
@@ -246,6 +254,73 @@ func (l *runnerList) byName(eco string) bool {
 		if e.Ecosystem == eco {
 			return e.Declares == nil || e.Offered
 		}
+	}
+	return true
+}
+
+// listed: byName, and for a declared-only runner the project's own words (the
+// service's runnerList.listed): a root config file of its own, or the package
+// named in a package.json's dependencies, devDependencies or a script. read
+// returns a file's content; with none (a scan that holds only names) only the
+// config file can declare. assumed names an ecosystem whose declaration is
+// already established (a draft bound to its check).
+func (l *runnerList) listed(eco string, files map[string]string, read func(rel string) ([]byte, error), assumed string) bool {
+	if !l.byName(eco) {
+		return false
+	}
+	if eco == assumed {
+		return true
+	}
+	for i := range l.Ecosystems {
+		e := &l.Ecosystems[i]
+		if e.Ecosystem != eco || e.Declares == nil {
+			continue
+		}
+		cfg, err := regexp.Compile(e.Declares.ConfigFile)
+		if err != nil {
+			return false
+		}
+		var pkgs []string
+		for rel := range files {
+			if !strings.Contains(rel, "/") && cfg.MatchString(rel) {
+				return true
+			}
+			if rel == "package.json" || strings.HasSuffix(rel, "/package.json") {
+				pkgs = append(pkgs, rel)
+			}
+		}
+		if read == nil {
+			return false
+		}
+		sort.Strings(pkgs)
+		inScript := regexp.MustCompile(`(^|[\s;&|])` + regexp.QuoteMeta(e.Declares.PackageName) + `(\s|$)`)
+		for _, rel := range pkgs {
+			b, err := read(rel)
+			if err != nil || len(b) == 0 || len(b) > 1<<20 {
+				continue
+			}
+			var pkg struct {
+				Deps    map[string]json.RawMessage `json:"dependencies"`
+				Dev     map[string]json.RawMessage `json:"devDependencies"`
+				Scripts map[string]json.RawMessage `json:"scripts"`
+			}
+			if json.Unmarshal(b, &pkg) != nil {
+				continue
+			}
+			if _, ok := pkg.Deps[e.Declares.PackageName]; ok {
+				return true
+			}
+			if _, ok := pkg.Dev[e.Declares.PackageName]; ok {
+				return true
+			}
+			for _, raw := range pkg.Scripts {
+				var str string
+				if json.Unmarshal(raw, &str) == nil && inScript.MatchString(str) {
+					return true
+				}
+			}
+		}
+		return false
 	}
 	return true
 }

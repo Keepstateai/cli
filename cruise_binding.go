@@ -58,8 +58,9 @@ func bindingInputs(files []wsFile, runner string) (string, []pinnedInput, error)
 	for _, f := range files {
 		shas[f.rel] = fmt.Sprintf("%x", f.sha)
 	}
-	d := ks072Discover(shas, nil)
 	eco := ks072RunnerEco[runner]
+	// the check was chosen at init, where the project declared it
+	d := ks072DiscoverRead(shas, nil, nil, eco)
 	if eco == "" || d.Ecosystems[eco] == nil {
 		return "", nil, fmt.Errorf("the check's %s tests are no longer in the workspace", figure(runner))
 	}

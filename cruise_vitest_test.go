@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -62,20 +63,54 @@ func TestVitestDeclaredReadsTheJudgesWords(t *testing.T) {
 	}
 }
 
+func TestTheNameScanChecksTheDeclaration(t *testing.T) {
+	scan := func(files map[string]string, assumed string) string {
+		root, fs := vitestTree(t, files)
+		shas := map[string]string{}
+		for _, f := range fs {
+			shas[f.rel] = strings.Repeat("0", 64)
+		}
+		return strings.Join(ks072DiscoverRead(shas, nil, rootReader(root), assumed).WithTests, ",")
+	}
+	base := func(pkg string) map[string]string {
+		return map[string]string{"test/a.test.js": "x", "package-lock.json": "{}", "package.json": pkg}
+	}
+	for name, pkg := range map[string]string{"dev": `{"devDependencies":{"vitest":"2.1.9"}}`, "script": `{"scripts":{"test":"tsc && vitest"}}`} {
+		if got := scan(base(pkg), ""); got != "node,node-vitest" {
+			t.Fatalf("%s: %s", name, got)
+		}
+	}
+	for name, pkg := range map[string]string{"plain": `{"scripts":{"test":"node --test"}}`, "lookalike": `{"devDependencies":{"vitest-fetch-mock":"1"}}`, "bad": `{nope`} {
+		if got := scan(base(pkg), ""); got != "node" {
+			t.Fatalf("%s: a Node tree that does not name vitest lists %s", name, got)
+		}
+	}
+	if got := scan(base(`{}`), "node-vitest"); got != "node,node-vitest" {
+		t.Fatalf("a draft bound to vitest keeps its ecosystem: %s", got)
+	}
+	// names alone: no content, only a root config declares
+	if got := strings.Join(ks072Discover(map[string]string{"test/a.test.js": "0", "package.json": "0"}, nil).WithTests, ","); got != "node" {
+		t.Fatalf("names only: %s", got)
+	}
+	if got := strings.Join(ks072Discover(map[string]string{"test/a.test.js": "0", "vitest.config.ts": "0"}, nil).WithTests, ","); got != "node,node-vitest" {
+		t.Fatalf("root config by name: %s", got)
+	}
+}
+
 func TestVitestIsImpliedOnlyWhileTheListOffersIt(t *testing.T) {
 	root, files := vitestTree(t, map[string]string{"package.json": `{"devDependencies":{"vitest":"2.1.9"}}`})
 	def := runners.byRunner["vitest"]
 	if def == nil {
 		t.Fatal("the vendored runner list has no vitest")
 	}
-	if def.Offered {
-		t.Fatal("vitest is offered before a passing production gate")
+	if !def.Offered {
+		t.Fatal("vitest is not offered by the vendored list")
 	}
+	def.Offered = false
 	if vitestImplied(root, files, "", "") {
 		t.Fatal("vitest is chosen while the list hides it")
 	}
 	def.Offered = true
-	defer func() { def.Offered = false }()
 	if !vitestImplied(root, files, "", "") {
 		t.Fatal("an offered vitest is not chosen for a project that declares it")
 	}
