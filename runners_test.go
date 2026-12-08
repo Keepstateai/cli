@@ -136,7 +136,7 @@ func TestRunnersRustAndRubyAreChosen(t *testing.T) {
 	if s, _, err := ks072Select(disc("tests/test_a.py", "Cargo.toml", "Cargo.lock", "crates/x/tests/it.rs"), "", ""); err != nil || s.Runner != "pytest" {
 		t.Fatalf("a legacy check beside a later language is chosen as before: %+v %v", s, err)
 	}
-	if _, code, err := ks072Select(disc("tests/test_a.py"), "rspec", ""); code != "ks_check_invalid" || !strings.Contains(err.Error(), "pytest, go, node, cargo or minitest") {
+	if _, code, err := ks072Select(disc("tests/test_a.py"), "rspec", ""); code != "ks_check_invalid" || !strings.Contains(err.Error(), "pytest, go, node, cargo, minitest or vitest") {
 		t.Fatalf("an unknown runner: %s %v", code, err)
 	}
 }

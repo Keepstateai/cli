@@ -244,7 +244,7 @@ const runnersJSON = `{
   },
   {
    "ecosystem": "node-vitest",
-   "offered": false,
+   "offered": true,
    "runner": "vitest",
    "loopback": true,
    "writesTree": true,

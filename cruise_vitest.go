@@ -68,3 +68,8 @@ func vitestImplied(root string, files []wsFile, runner, named string) bool {
 func vitestNamed(named string) bool {
 	return strings.HasPrefix(named, "vitest") || strings.HasPrefix(named, "npx vitest") || strings.HasPrefix(named, "npm exec vitest")
 }
+
+// rootReader reads a workspace file by its forward-slash path under root.
+func rootReader(root string) func(rel string) ([]byte, error) {
+	return func(rel string) ([]byte, error) { return os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))) }
+}

@@ -226,7 +226,7 @@
     },
     {
      "flag": "--check RUNNER",
-     "summary": "the check to pin and run: pytest, go, node, cargo or minitest; required when tests of more than one ecosystem are found"
+     "summary": "the check to pin and run: pytest, go, node, cargo, minitest or vitest; required when tests of more than one ecosystem are found"
     },
     {
      "flag": "--paths GLOB...",
@@ -1410,7 +1410,7 @@
     },
     {
      "flag": "--check RUNNER",
-     "summary": "the check to pin and run: pytest, go, node, cargo or minitest; needed when tests of more than one ecosystem are found"
+     "summary": "the check to pin and run: pytest, go, node, cargo, minitest or vitest; needed when tests of more than one ecosystem are found"
     },
     {
      "flag": "--allow PATH...",
@@ -1499,7 +1499,7 @@
     },
     {
      "flag": "--check RUNNER",
-     "summary": "the check to pin and run: pytest, go, node, cargo or minitest"
+     "summary": "the check to pin and run: pytest, go, node, cargo, minitest or vitest"
     },
     {
      "flag": "--ladder family:model,...",

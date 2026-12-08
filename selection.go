@@ -456,7 +456,7 @@ func cruisePreview(inv *Invocation) {
 	for _, f := range sel.Included {
 		shas[f.Path] = f.SHA256
 	}
-	disc := ks072Discover(shas, nil)
+	disc := ks072DiscoverRead(shas, nil, rootReader(root), "")
 	pinnedSet := map[string]bool{}
 	for _, e := range disc.WithTests {
 		for _, r := range ks072InputsOf(disc, e) {

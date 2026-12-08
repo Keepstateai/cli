@@ -64,6 +64,14 @@ type discovery struct {
 // ks072Discover is discover() over a file set: rel path -> content sha256
 // (hex). links lists the symlinked paths (reported, never pinned).
 func ks072Discover(files map[string]string, links []string) discovery {
+	return ks072DiscoverRead(files, links, nil, "")
+}
+
+// ks072DiscoverRead is ks072Discover with the files' content at hand, so a
+// runner told apart only by what the project declares (vitest) is listed only
+// when the project declares it (the service's draftDiscoverRead). assumed is an
+// ecosystem whose declaration is already established.
+func ks072DiscoverRead(files map[string]string, links []string, read func(rel string) ([]byte, error), assumed string) discovery {
 	eco := map[string]*ecoInputs{}
 	for _, e := range runners.ecosystems() {
 		eco[e] = &ecoInputs{Tests: []pinnedInput{}, Config: []pinnedInput{}, Deps: []pinnedInput{}, Fixtures: []pinnedInput{}, TestSupport: []pinnedInput{}}
@@ -94,7 +102,7 @@ func ks072Discover(files map[string]string, links []string) discovery {
 	}
 	d := discovery{Ecosystems: map[string]*ecoInputs{}, WithTests: []string{}, Symlinks: append([]string{}, links...)}
 	for name, e := range eco {
-		if len(e.Tests) > 0 && runners.byName(name) {
+		if len(e.Tests) > 0 && runners.listed(name, files, read, assumed) {
 			d.Ecosystems[name] = e
 			d.WithTests = append(d.WithTests, name)
 		}

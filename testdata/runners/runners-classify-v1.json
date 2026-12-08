@@ -1,6 +1,6 @@
 {
  "about": "the service's runner classification vectors (path -> ecosystem roles), vendored without their source note",
- "runners_sha256": "27268ed37b59a2a1029544210c638d4e52bb376e4adfdee0dc7be8ea9dde27f8",
+ "runners_sha256": "bcce5145cb6b9cb273fb548668e3182cbf98bba4e0890a85994eaf35f9cebeae",
  "cases": [
   {"path":".babelrc","roles":[["node","config"],["node-vitest","config"]]},
   {"path":".git/.babelrc","roles":[]},
