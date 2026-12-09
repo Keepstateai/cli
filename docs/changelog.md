@@ -1,7 +1,8 @@
 # Changelog
 
-## v0.1.55 (2026-12-08)
+## v0.1.56 (2026-12-09)
 
+- v0.1.55 was tagged but never published; this release carries its changes.
 - `ks cruise approve` follows your account's default key for each provider. When the default is KeepState's key, or you hold no key for that provider and KeepState's key is offered, approve binds no key of yours and says so. `--key PROVIDER=keepstate` picks KeepState's key for one job, and `--key PROVIDER=KEY` still binds your own. Approve refuses when the default key cannot be read, and refuses `--key` for a provider the job's ladder does not use. `ks cruise status` shows whose key each provider uses.
 - `ks cruise status` on a running job also says whether it is working and what it has spent so far, in the service's words. A service that gives no such line prints nothing extra.
 - `ks session agents SESSION` lists the helper agents the session's main agent started (its Task or Agent tool): those running now, with what each does, how long it has run and the latest tool it used, and the latest that ended with their outcome. The console shows the same as a strip above the message box. It changes nothing. The agent's own machine reports helpers from the next session image on; a session on an earlier image lists none. A service that does not have the view yet says "Sub-agent view is not available on this service yet."
