@@ -22,14 +22,15 @@ import (
 
 // exit codes, C03
 const (
-	exitOK        = 0
-	exitFailed    = 1 // a known operation failure
-	exitUsage     = 2 // syntax, missing selection, unsupported local input, untrusted configuration
-	exitAuth      = 3 // authentication or authorization
-	exitTemporary = 4 // transport, unavailable, timeout; remote work may exist
-	exitConflict  = 5 // revision or state conflict, quota, admission
-	exitIntegrity = 6 // integrity or security-policy rejection
-	exitInterrupt = 130
+	exitOK           = 0
+	exitFailed       = 1 // a known operation failure
+	exitUsage        = 2 // syntax, missing selection, unsupported local input, untrusted configuration
+	exitAuth         = 3 // authentication or authorization
+	exitTemporary    = 4 // transport, unavailable, timeout; remote work may exist
+	exitConflict     = 5 // revision or state conflict, quota, admission
+	exitIntegrity    = 6 // integrity or security-policy rejection
+	exitNeedsAnswers = 7 // a plan is waiting for your answers and none could be asked for here (no terminal, no --answer, no --accept-defaults)
+	exitInterrupt    = 130
 )
 
 // globalFlags are accepted by every command, after its own options.

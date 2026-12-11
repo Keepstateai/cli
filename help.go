@@ -193,7 +193,8 @@ More:
 
 Every command also takes --json, --plain, --quiet, --no-input, --yes and
 --wait-timeout. Exit codes: 0 ok, 1 failed, 2 usage, 3 sign-in, 4 temporary
-or unknown outcome, 5 conflict or limit, 6 integrity, 130 interrupted.
+or unknown outcome, 5 conflict or limit, 6 integrity, 7 a plan waits for your
+answers, 130 interrupted.
 Help makes no request and changes nothing.
 `)
 	return b.String()
