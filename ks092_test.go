@@ -91,6 +91,23 @@ var ks092Mutations = []mutation{
 		"\t\t\tline = q.Options[n-1]\n",
 		"\t\t\t_ = n\n",
 		"TestAskAtTerminalReadsOneAnswerPerQuestion"},
+	// ks cruise why and pipeline retry --goal
+	{"cruise why: a reason the service was not sure of is printed as a fact", "cruise_why.go",
+		"\tif !f.Sure {\n",
+		"\tif false && !f.Sure {\n",
+		"TestCruiseWhyExplainsAStepInReview"},
+	{"cruise why: what the agent did on an attempt is not printed", "cruise_why.go",
+		"\t\tfor i, a := range c.Actions {\n",
+		"\t\tfor i, a := range []string{} {\n",
+		"TestCruiseWhyExplainsAStepInReview"},
+	{"pipeline retry --goal: the request does not name the plan the person read", "cruise_why.go",
+		"\"plan_sha\": v.PlanSHA, \"goal\": goal}",
+		"\"goal\": goal}",
+		"TestCruisePipelineRetryWithAGoalSendsTheTaskAndTheDigest"},
+	{"pipeline retry --goal: a pipeline that is not waiting is sent a task anyway", "cruise_why.go",
+		"\tif v.State != \"review\" {\n",
+		"\tif false && v.State != \"review\" {\n",
+		"TestCruisePipelineRetryWithAGoalSendsTheTaskAndTheDigest"},
 }
 
 // copyTree copies the module (no .git) so a mutation never touches this one.

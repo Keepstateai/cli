@@ -36,6 +36,8 @@ type pipeFake struct {
 	asking   []any // the planner's questions: the plan reads as asking until its answers arrive
 	answered bool
 	stopped  bool
+
+	jobStatus map[string]any // GET /api/jobs/{id}/status of the fake job, plain JSON
 }
 
 func (f *pipeFake) seen() []string {
@@ -116,6 +118,8 @@ func (f *pipeFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data(200, f.planEnd)
+	case r.Method == "GET" && r.URL.Path == "/api/jobs/job_0123456789ab/status" && f.jobStatus != nil:
+		_ = json.NewEncoder(w).Encode(f.jobStatus)
 	case r.Method == "GET" && r.URL.Path == "/api/v2/pipelines":
 		data(200, map[string]any{"items": []any{view("running")}, "next_cursor": ""})
 	case r.Method == "GET" && r.URL.Path == "/api/v2/pipelines/"+fakePipelineID:

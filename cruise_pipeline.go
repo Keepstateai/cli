@@ -50,6 +50,7 @@ type plStage struct {
 	HeldOut       bool         `json:"held_out"`
 	Ladder        []string     `json:"ladder"`
 	Artifacts     []plArtifact `json:"artifacts"`
+	Failure       *plFailure   `json:"failure"`
 }
 
 type plReceiptStage struct {
@@ -682,6 +683,10 @@ func hostedCruisePipelineApprove(cr hostedCreds, inv *Invocation) {
 func hostedCruisePipelineDecide(action string) func(cr hostedCreds, inv *Invocation) {
 	return func(cr hostedCreds, inv *Invocation) {
 		id := inv.Arg(0)
+		if action == "retry" && strings.TrimSpace(inv.Str("goal")) != "" {
+			retryWithGoal(cr, id, inv.Str("goal"))
+			return
+		}
 		if action == "stop" {
 			// a pipeline that is running or waiting on you is ended only by naming it; a draft discards without
 			if v, _ := fetchPipeline(cr, id); v.State == "running" || v.State == "review" {
