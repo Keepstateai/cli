@@ -40,6 +40,8 @@ type plStage struct {
 	SpentMicroUSD int64        `json:"spent_microusd"`
 	SpentBasis    string       `json:"spent_basis"`
 	Attempts      int          `json:"jobs"`
+	JobAttempts   int          `json:"attempts"`
+	Verdict       string       `json:"verdict"`
 	JobID         string       `json:"job_id"`
 	Reason        string       `json:"reason"`
 	Role          string       `json:"role"`
@@ -81,6 +83,27 @@ type plView struct {
 	Level         string         `json:"level"`
 	Planner       map[string]any `json:"planner"`
 	NotChecked    []string       `json:"not_checked"`
+	Stop          *endRecord     `json:"stop"`
+}
+
+// endRecord is who ended a pipeline or a job, why and when, in the service's own words.
+type endRecord struct {
+	By    string `json:"by"`
+	Code  string `json:"code"`
+	Words string `json:"words"`
+	At    string `json:"at"`
+}
+
+// endLine says an ending as the service worded it, with its time when it has one.
+func endLine(e *endRecord) string {
+	if e == nil || strings.TrimSpace(e.Words) == "" {
+		return ""
+	}
+	t := strings.TrimSpace(e.Words)
+	if len(e.At) >= 16 {
+		t += " When: " + e.At[:10] + " " + e.At[11:16] + " UTC."
+	}
+	return t
 }
 
 // plPlanRec is the record of a plan being made in the background.
@@ -218,6 +241,15 @@ func printPipeline(w io.Writer, v *plView) {
 		if s.Attempts > 1 {
 			meta += fmt.Sprintf("; attempt %d", s.Attempts)
 		}
+		if s.JobAttempts > 0 {
+			meta += fmt.Sprintf("; %d model attempt", s.JobAttempts)
+			if s.JobAttempts > 1 {
+				meta += "s"
+			}
+		}
+		if s.Verdict != "" {
+			meta += "; verdict " + s.Verdict
+		}
 		autoWords(w, "     ", meta)
 		if s.Goal != "" {
 			autoWords(w, "     ", s.Goal)
@@ -266,6 +298,11 @@ func printPipeline(w io.Writer, v *plView) {
 	}
 	if v.State == "review" && v.Question != "" {
 		autoWords(w, "  ", v.Question)
+	}
+	if v.State == "stopped" {
+		if l := endLine(v.Stop); l != "" {
+			autoWords(w, "  ", l)
+		}
 	}
 	if v.Receipt != nil {
 		fmt.Fprintf(w, "  receipt summary %s\n", short(v.Receipt.SHA256))

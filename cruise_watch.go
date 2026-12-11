@@ -92,6 +92,8 @@ type jobLiveStatus struct {
 	// KS-077: present only in review, and only once cancelled
 	Review  *liveReview  `json:"review"`
 	Cleanup *liveCleanup `json:"cleanup"`
+	// only once cancelled: who cancelled it, why and when, in the service's words
+	Cancel *endRecord `json:"cancel"`
 	// KS-078: present only once accepted
 	Result *liveResult `json:"result"`
 	// present only while the job runs or is being checked: spend so far and
@@ -195,6 +197,11 @@ func liveStatusLines(s jobLiveStatus) []string {
 		out = append(out, "  savings        the service reports a figure; this client does not show one")
 	} else {
 		out = append(out, "  savings        not shown: "+sanitize(notRecorded(s.Savings.Reason)))
+	}
+	if s.Cancel != nil {
+		if l := endLine(s.Cancel); l != "" {
+			out = append(out, "  cancelled      "+sanitize(l))
+		}
 	}
 	if s.Cleanup != nil {
 		out = append(out, cleanupLine(s.Cleanup))
