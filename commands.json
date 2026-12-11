@@ -4876,10 +4876,16 @@
   {
    "verb": "cruise pipeline retry",
    "aliases": [],
-   "usage": "ks cruise pipeline retry <pipeline>",
-   "summary": "run again the stage that did not finish, from the files the stage before it passed on",
+   "usage": "ks cruise pipeline retry <pipeline> [--goal TEXT]",
+   "summary": "run again the stage that did not finish, from the files the stage before it passed on; with --goal it gets a new task first",
    "status": "available",
-   "surface": "hosted"
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--goal TEXT",
+     "summary": "a new task for that stage, in words; the plan is locked again under a new digest, and a stage that already passed is never run again"
+    }
+   ]
   },
   {
    "verb": "cruise pipeline stop",
@@ -4894,6 +4900,14 @@
      "summary": "the id of the running pipeline you are stopping; required without a terminal, never implied by --yes"
     }
    ]
+  },
+  {
+   "verb": "cruise why",
+   "aliases": [],
+   "usage": "ks cruise why <target>",
+   "summary": "what happened to a job or a pipeline step that did not finish: whether the plan or the task is the likelier cause, each attempt's check, and what the agent did",
+   "status": "available",
+   "surface": "hosted"
   },
   {
    "verb": "connector list",
