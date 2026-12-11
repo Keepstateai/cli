@@ -108,11 +108,13 @@ func endLine(e *endRecord) string {
 
 // plPlanRec is the record of a plan being made in the background.
 type plPlanRec struct {
-	ID         string `json:"id"`
-	State      string `json:"state"`
-	PipelineID string `json:"pipeline_id"`
-	Code       string `json:"code"`
-	Message    string `json:"message"`
+	ID         string       `json:"id"`
+	State      string       `json:"state"`
+	PipelineID string       `json:"pipeline_id"`
+	Code       string       `json:"code"`
+	Message    string       `json:"message"`
+	Questions  []plQuestion `json:"questions"`
+	Offer      *plOffer     `json:"offer"`
 }
 
 func decodePipeline(raw json.RawMessage) (*plView, error) {
@@ -360,7 +362,10 @@ func hostedCruisePipelinePlan(cr hostedCreds, inv *Invocation) {
 	if inv.Set("dir") && inv.Set("draft") {
 		fail(&cliError{Code: exitUsage, Kind: "usage", Message: "name the files with --dir or --draft, not both; nothing was started"})
 	}
-	body := map[string]any{"goal": goal, "level": level, "cap_microusd": capMicro}
+	// this client can answer the planner's questions (at a terminal, with --answer or --accept-defaults, or
+	// later with ks cruise pipeline answer), so it says so; a plan that is clear asks nothing
+	body := map[string]any{"goal": goal, "level": level, "cap_microusd": capMicro, "ask_questions": true}
+	givenAnswers := plAnswerFlags(inv)
 	switch {
 	case inv.Set("draft"):
 		body["draft_id"] = strings.TrimSpace(inv.Str("draft"))
@@ -384,6 +389,11 @@ func hostedCruisePipelinePlan(cr hostedCreds, inv *Invocation) {
 		return
 	}
 	rec, raw := waitPipelinePlan(cr, rec, env.Data)
+	if rec.State == "asking" {
+		rec, raw = answerPlan(cr, rec, givenAnswers, inv.Bool("no-wait"))
+	} else if givenAnswers.any() {
+		progress("the planner had no questions, so --answer and --accept-defaults were not needed")
+	}
 	finishPlan(cr, rec, raw)
 }
 
@@ -502,12 +512,23 @@ func finishPlan(cr hostedCreds, rec plPlanRec, raw json.RawMessage) {
 		emit(raw, func() {
 			outf("plan %s is still being made; ks cruise pipeline show %s reads it again\n", rec.ID, rec.ID)
 		})
+	case "asking":
+		// a plan read later (show) that is still waiting: say what it asks and how to answer
+		emit(raw, func() { printPlanQuestions(os.Stdout, rec) })
+	case "stopped":
+		emit(raw, func() {
+			outf("%s\n", sanitize(firstNonEmpty(rec.Message, "Stopped, as you asked. Nothing was built and nothing more was spent.")))
+		})
 	default:
 		msg := rec.Message
 		if msg == "" {
 			msg = "the plan could not be made, and nothing was started"
 		}
-		fail(&cliError{Code: exitConflict, Kind: firstNonEmpty(rec.Code, "plan_failed"), Message: sanitize(msg), NextAction: `ks cruise pipeline plan --goal "..." --level medium`})
+		next := `ks cruise pipeline plan --goal "..." --level medium`
+		if rec.State == "declined" && rec.Offer != nil && rec.Offer.Command != "" {
+			next = sanitize(rec.Offer.Command)
+		}
+		fail(&cliError{Code: exitConflict, Kind: firstNonEmpty(rec.Code, "plan_failed"), Message: sanitize(msg), NextAction: next})
 	}
 }
 

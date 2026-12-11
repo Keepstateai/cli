@@ -4780,7 +4780,7 @@
   {
    "verb": "cruise pipeline plan",
    "aliases": [],
-   "usage": "ks cruise pipeline plan [--goal TEXT] [--level LEVEL] [--cap DOLLARS] [--dir DIR] [--draft DRAFT] [--no-wait]",
+   "usage": "ks cruise pipeline plan [--goal TEXT] [--level LEVEL] [--cap DOLLARS] [--dir DIR] [--draft DRAFT] [--answer ID=VALUE] [--accept-defaults] [--no-wait]",
    "summary": "have a plan suggested for a goal: the stages, the model and budget of each, what done means for each and what cannot be checked; the quality slider is --level",
    "status": "available",
    "surface": "hosted",
@@ -4804,6 +4804,14 @@
     {
      "flag": "--draft DRAFT",
      "summary": "start from the files of a ready draft"
+    },
+    {
+     "flag": "--answer ID=VALUE",
+     "summary": "an answer to one of the planner's questions (repeatable); a question left out keeps its default"
+    },
+    {
+     "flag": "--accept-defaults",
+     "summary": "answer every question the planner asks with its default; without a terminal, give this or --answer, or the verb stops with exit 7 and the plan's id"
     },
     {
      "flag": "--no-wait",
@@ -4936,6 +4944,32 @@
     {
      "flag": "--connectors LIST",
      "summary": "the connector ids to give the session, separated by commas; none gives it no service"
+    }
+   ]
+  },
+  {
+   "verb": "cruise pipeline answer",
+   "aliases": [],
+   "usage": "ks cruise pipeline answer <plan> [--answer ID=VALUE] [--accept-defaults] [--stop] [--no-wait]",
+   "summary": "answer the planner's questions for a plan that is waiting, then read the plan until it is a draft; --stop ends the plan with nothing built",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--answer ID=VALUE",
+     "summary": "an answer to one of the planner's questions (repeatable); a question left out keeps its default"
+    },
+    {
+     "flag": "--accept-defaults",
+     "summary": "answer every question with its default"
+    },
+    {
+     "flag": "--stop",
+     "summary": "end the plan: nothing is built and nothing more is spent"
+    },
+    {
+     "flag": "--no-wait",
+     "summary": "return at once instead of waiting for the plan to be made (read it later with ks cruise pipeline show)"
     }
    ]
   }

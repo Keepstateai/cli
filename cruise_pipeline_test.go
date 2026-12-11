@@ -33,6 +33,9 @@ type pipeFake struct {
 	planFail int            // how many plan requests are answered 503 before one is accepted
 	planKeys []string       // the Idempotency-Key of each plan request
 	view     map[string]any
+	asking   []any // the planner's questions: the plan reads as asking until its answers arrive
+	answered bool
+	stopped  bool
 }
 
 func (f *pipeFake) seen() []string {
@@ -91,6 +94,21 @@ func (f *pipeFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data(202, map[string]any{"id": fakePlanRecID, "state": "planning", "level": "medium"})
+	case r.Method == "POST" && r.URL.Path == "/api/v2/pipelines/plan/"+fakePlanRecID+"/answers":
+		var b map[string]any
+		_ = json.Unmarshal(body, &b)
+		f.answered = true
+		if b["stop"] == true {
+			f.stopped = true
+			data(200, map[string]any{"id": fakePlanRecID, "state": "stopped", "code": "ks_pipeline_plan_stopped", "message": "Stopped, as you asked. Nothing was built and nothing more was spent."})
+			return
+		}
+		data(202, map[string]any{"id": fakePlanRecID, "state": "planning", "level": "medium"})
+	case r.Method == "GET" && r.URL.Path == "/api/v2/pipelines/plan/"+fakePlanRecID && f.asking != nil && !f.answered:
+		f.planGet++
+		data(200, map[string]any{"id": fakePlanRecID, "state": "asking", "level": "medium", "questions": f.asking})
+	case r.Method == "GET" && r.URL.Path == "/api/v2/pipelines/plan/"+fakePlanRecID && f.stopped:
+		data(200, map[string]any{"id": fakePlanRecID, "state": "stopped", "code": "ks_pipeline_plan_stopped", "message": "Stopped, as you asked. Nothing was built and nothing more was spent."})
 	case r.Method == "GET" && r.URL.Path == "/api/v2/pipelines/plan/"+fakePlanRecID:
 		f.planGet++
 		if f.planEnd == nil {
