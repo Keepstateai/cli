@@ -101,3 +101,14 @@ func TestCruisePipelineRetryWithAGoalSendsTheTaskAndTheDigest(t *testing.T) {
 		t.Fatalf("a running pipeline took a task: exit %d, %v", code, f3.seen())
 	}
 }
+
+// A reason that came from the one cheap model call is labelled where it is read, never given as a rule's finding.
+func TestCruiseWhyLabelsABestGuessReason(t *testing.T) {
+	f, bin, cfg := reviewFake(t, false)
+	fl := f.view["stages"].([]any)[0].(map[string]any)["failure"].(map[string]any)
+	fl["guess"], fl["basis"], fl["reason"] = true, "model", "The task does not say how to round halves."
+	out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "why", fakePipelineID)
+	if code != 0 || !strings.Contains(out, "What happened (Best guess): The task does not say how to round halves.") {
+		t.Fatalf("why: exit %d\n%s%s", code, out, errs)
+	}
+}
