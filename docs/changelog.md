@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The Claude Code plugin now runs `@keepstateai/cli@0.1.57`.
+
 ## v0.1.57 (2026-12-12)
 
 - `ks cruise pipeline show` and `ks cruise status` print who ended a pipeline or a job, why and when (the stop and cancel record), and each step's attempts and verdict, in the service's words. A service that sends none of these prints nothing extra.
