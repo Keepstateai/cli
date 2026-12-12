@@ -31,6 +31,7 @@ type plFailureButton struct {
 type plFailure struct {
 	Kind    string            `json:"kind"`
 	Sure    bool              `json:"sure"`
+	Guess   bool              `json:"guess"` // the reason is a best guess from one cheap model call, not a rule
 	Reason  string            `json:"reason"`
 	Detail  string            `json:"detail"`
 	Checks  []plFailureCheck  `json:"checks"`
@@ -40,7 +41,11 @@ type plFailure struct {
 // printFailure says what happened: the reason (and that it is a guess, where it is), each attempt's
 // check, and what the agent did on it.
 func printFailure(f *plFailure) {
-	outf("What happened: %s\n", f.Reason)
+	if f.Guess {
+		outf("What happened (Best guess): %s\n", f.Reason)
+	} else {
+		outf("What happened: %s\n", f.Reason)
+	}
 	if !f.Sure {
 		outln("Not sure: this is a best reading, not a fact.")
 	}
