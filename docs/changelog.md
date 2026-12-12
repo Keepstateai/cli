@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.57 (2026-12-12)
+
+- `ks cruise pipeline show` and `ks cruise status` print who ended a pipeline or a job, why and when (the stop and cancel record), and each step's attempts and verdict, in the service's words. A service that sends none of these prints nothing extra.
+- The planner can ask questions before it plans. `ks cruise pipeline plan` at a terminal prints each question with its default and reads one answer for each: Enter keeps the default, a number picks a choice. `--answer ID=VALUE` (repeatable) and `--accept-defaults` answer without a terminal; with neither and no terminal the verb stops with the new exit code 7 ("a plan waits for your answers"), naming the plan and its questions (`--json` gives `plan_id` and `questions`). `ks cruise pipeline answer PLAN [--answer ID=VALUE] [--accept-defaults] [--stop] [--no-wait]` answers a plan that is waiting; `--stop` ends it with nothing built and nothing more spent. A question that was not asked, an answer that cannot be read, `--stop` together with answers, and a plan that is not waiting are refused before anything is sent. `ks cruise pipeline show` lists the questions of a waiting plan.
+- `ks cruise why JOB|PIPELINE` says what happened to a job or a pipeline step that did not finish: whether the plan or the task is the likelier cause, each attempt's check and what the agent did, and the next commands. It never prints a check's output. When the service was not sure of its reason, the line reads "What happened (Best guess): ...". A service that has nothing to explain says so.
+- `ks cruise pipeline retry PIPELINE --goal TEXT` gives the step that is waiting for your answer a new task and runs it again. The plan digest you just read goes with the request, so a plan that changed since is refused, and a step that already passed is never run again. A blank `--goal` is the plain retry.
+
 ## v0.1.56 (2026-12-09)
 
 - v0.1.55 was tagged but never published; this release carries its changes.
