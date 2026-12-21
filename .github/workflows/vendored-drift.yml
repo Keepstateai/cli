@@ -25,7 +25,10 @@ permissions:
   contents: read
 jobs:
   golden:
-    runs-on: ubuntu-latest
+    # Azure CI machines (the ks-ops ci-azure controller) when the repository variable CLI_CI_RUNS_ON
+    # names them, GitHub-hosted otherwise; a fork's pull request always runs GitHub-hosted (this repository
+    # is public: never run a stranger's code on our machines).
+    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.CLI_CI_RUNS_ON || '"ubuntu-latest"') }}
     env:
       KS_SERVER_REPO: ${{ vars.KS_SERVER_REPO }}
       TOKEN_SET: ${{ secrets.KS_SERVER_READ_TOKEN != '' }}
@@ -36,6 +39,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26.0"
+          cache: ${{ !contains(vars.CLI_CI_RUNS_ON || 'ubuntu', 'self-hosted') }}
       - name: Vendored files against SOURCE.json, the port against the golden, the canonical form against the vectors, the service's Go toolchain pin
         run: go test -count=1 -run 'TestKS072|TestKS074|TestC12|TestVerifierSkipDirs|TestGoToolchainVendoredPinMatchesTheServer|TestRunners|TestImportVendoredFilesMatchTheirSource|TestImportRedactionPassesTheSharedVectors' ./...
       - name: Server comparison NOT CONFIGURED

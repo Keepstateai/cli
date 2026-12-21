@@ -12,7 +12,10 @@ permissions:
   contents: read
 jobs:
   regressions:
-    runs-on: ubuntu-latest
+    # Azure CI machines (the ks-ops ci-azure controller) when the repository variable CLI_CI_RUNS_ON
+    # names them, GitHub-hosted otherwise; a fork's pull request always runs GitHub-hosted (this repository
+    # is public: never run a stranger's code on our machines).
+    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || vars.CLI_CI_RUNS_ON || '"ubuntu-latest"') }}
     # One Go toolchain for this client and the service: the toolchain line
     # of go.mod, exactly. A Cruise draft's workspace digest is SHA-256 over
     # gzip bytes both sides write with their own compress/gzip, so they agree
@@ -27,6 +30,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26.0"
+          cache: ${{ !contains(vars.CLI_CI_RUNS_ON || 'ubuntu', 'self-hosted') }}
       - name: the Go toolchain is the one pinned, here and in the service
         run: KS_GO_PIN_RUNTIME=1 go test -count=1 -run '^TestGoToolchain' -v .
       - name: vet
