@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The Claude Code plugin now runs `@keepstateai/cli@0.1.57`.
+- The embedded Cruise model table lists Claude Sonnet 5.6 (`claude-sonnet-5-6`) after Claude Sonnet 5.5 and Claude Opus 5.6 (`claude-opus-5-6`) after Claude Opus 5.5, as the service's table does; the service offers them once its Claude Code runner lists them.
 
 ## v0.1.57 (2026-12-12)
 
