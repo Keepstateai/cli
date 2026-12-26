@@ -25,13 +25,13 @@
       ]
     }
   ],
-  "version": "0.1.57",
+  "version": "0.1.58",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@keepstateai/cli",
-      "version": "0.1.57",
+      "version": "0.1.58",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

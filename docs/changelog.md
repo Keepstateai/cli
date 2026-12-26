@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.58 (2026-12-26)
 
 - Going back to a saved point (`ks session restore`, `ks task resume`, `/restore` in the app) says that the service saves your current work first, waits up to 20 minutes for it, and prints what became of that work and the saved point taken. `--discard-unsaved` goes back without saving; nothing chooses it for you. In the app a card asks, with saving first picked. Each refusal about the current work names its next step, and the list of saved points shows a saved point's name. A service that does not save first is told nothing new and nothing is claimed.
 - The organization library: an entry or version that waits for an owner or admin says so, shows them the files, the note and who asked, and says why a version was not let in or was replaced. `ks library review ... decline` takes `--reason`.
@@ -8,7 +8,6 @@
 - The words about KeepState's key say that the free credit of a verified sign-in pays for model calls too.
 - `ks cruise status` and `ks cruise review` say what decided a job when hidden tests did, that a few hidden tests did not pass and a person decides (the button is on the job's page, and its address is printed), and that a result was accepted by a person. `ks cruise pipeline show` no longer says hidden checks are not run.
 - `ks agent stop` says the queue is not held when nothing was waiting.
-- An account that waits to be erased is told so, with the page that keeps it.
 - The Claude Code plugin now runs `@keepstateai/cli@0.1.57`.
 - The embedded Cruise model table lists Claude Sonnet 5.6 (`claude-sonnet-5-6`) after Claude Sonnet 5.5 and Claude Opus 5.6 (`claude-opus-5-6`) after Claude Opus 5.5, as the service's table does; the service offers them once its Claude Code runner lists them.
 
