@@ -5,8 +5,8 @@
 //	                 released, and the agent keeps working
 //	Interrupt        ks task cancel <task>: one instruction is asked to stop
 //	Agent stop       ks agent stop <name> (this file): the instruction in
-//	                 flight is asked to stop at a safe boundary and the
-//	                 agent's queue is held; the SESSION KEEPS RUNNING, so
+//	                 flight is asked to stop at a safe boundary and what
+//	                 waits behind it is held; the SESSION KEEPS RUNNING, so
 //	                 runtime and storage may still be charged
 //	Save and pause   ks agent pause <name>: the whole session is saved and
 //	                 parked, and only a proven save and stop reads Paused
@@ -41,7 +41,7 @@ func hostedAgentStop(cr hostedCreds, inv *Invocation) {
 	}
 	label := sess.Name + "/" + a.Name
 	fmt.Fprintf(os.Stderr, "stop agent %s (%s) in session %s?\n", a.Name, a.ID, sess.ShortID)
-	fmt.Fprintln(os.Stderr, "  the instruction in flight is ASKED to stop at a safe boundary, and nothing further in its queue starts until you release the hold")
+	fmt.Fprintln(os.Stderr, "  the instruction in flight is asked to stop at a safe boundary, and whatever waits behind it does not start by itself")
 	fmt.Fprintln(os.Stderr, "  the session keeps running: runtime and storage may still be charged")
 	fmt.Fprintf(os.Stderr, "  to also stop those charges, Save and pause is a separate action: ks agent pause %s --session %s\n", a.Name, sess.ShortID)
 	given := strings.TrimSpace(inv.Str("confirm"))
@@ -99,14 +99,20 @@ func hostedAgentStop(cr hostedCreds, inv *Invocation) {
 		} else {
 			outln("stop requested: no instruction was in flight")
 		}
-		hold := "the queue is held"
-		if d.Hold != nil && d.Hold.ID != "" {
-			hold += " (" + d.Hold.ID + ")"
+		// with nothing waiting the service holds nothing (hold: null)
+		unheld := d.Hold == nil && !d.AlreadyHeld && len(d.HeldTasks) == 0
+		if unheld {
+			outln("  the queue is not held: nothing was waiting, so your next message runs")
+		} else {
+			hold := "the queue is held"
+			if d.Hold != nil && d.Hold.ID != "" {
+				hold += " (" + d.Hold.ID + ")"
+			}
+			if d.AlreadyHeld {
+				hold += "; it was already held"
+			}
+			outf("  %s: %d instruction(s) wait and nothing further starts\n", hold, len(d.HeldTasks))
 		}
-		if d.AlreadyHeld {
-			hold += "; it was already held"
-		}
-		outf("  %s: %d instruction(s) wait and nothing further starts\n", hold, len(d.HeldTasks))
 		outf("  session %s is %s: %s\n", sess.ShortID, stateLabel("session_runtime", d.SessionState), sanitize(d.Charges))
 		if d.Park.Label != "" {
 			outf("  %s (separate, not done): %s; ks agent pause %s --session %s\n", d.Park.Label, sanitize(d.Park.Request), a.Name, sess.ShortID)
@@ -114,7 +120,7 @@ func hostedAgentStop(cr hostedCreds, inv *Invocation) {
 		if d.Resume != "" {
 			outf("  to continue: %s\n", sanitize(d.Resume))
 		}
-		if d.Note != "" {
+		if d.Note != "" && !(unheld && d.Interrupted == "") { // said in full above
 			outln("  " + sanitize(d.Note))
 		}
 	})

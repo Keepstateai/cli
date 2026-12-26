@@ -85,6 +85,7 @@ type agentCopyResultView struct {
 		Step      string `json:"step"`
 		Code      string `json:"code"`
 		Why       string `json:"why"`
+		Waits     bool   `json:"waits"`
 	} `json:"library"`
 	Note string `json:"note"`
 }
@@ -247,6 +248,9 @@ func agentCopyEmitResult(src agentRow, d agentCopyResultView, raw json.RawMessag
 		if l := d.Library; l != nil {
 			if l.Done {
 				outf("  pool         added as @%s, version v%d\n", l.Handle, l.Version)
+				if l.Waits {
+					outln("               it waits for an owner or admin; nobody else sees it until they say yes")
+				}
 			} else {
 				outf("  pool         NOT added: stopped at the %s step (%s): %s\n", sanitize(l.Step), sanitize(l.Code), sanitize(l.Why))
 			}

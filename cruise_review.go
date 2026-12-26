@@ -75,8 +75,11 @@ func reviewLines(s jobLiveStatus) []string {
 	out := []string{
 		fmt.Sprintf("job %s is IN REVIEW: nothing runs until you decide", s.JobID),
 		"  why it stopped " + sanitize(notRecorded(r.Reason)),
-		fmt.Sprintf("  attempts       %d, oldest first (kept whatever you decide):", len(r.Attempts)),
 	}
+	if waitsForAPerson(s) || s.Decided != nil {
+		out = append(out, verdictLines(s)...)
+	}
+	out = append(out, fmt.Sprintf("  attempts       %d, oldest first (kept whatever you decide):", len(r.Attempts)))
 	for _, a := range r.Attempts {
 		cost := "unavailable"
 		if a.CostMicroUSD != nil {
@@ -106,7 +109,11 @@ func reviewLines(s jobLiveStatus) []string {
 	}
 	out = append(out, "  ceiling        "+remainingText(r), "  your options (nothing is chosen for you):")
 	for _, o := range r.Options {
-		out = append(out, fmt.Sprintf("    %s: %s", sanitize(o.Label), reviewVerb(o.Action, s.JobID)), "      effect   "+sanitize(o.Effect))
+		verb := reviewVerb(o.Action, s.JobID)
+		if o.Action == useOnPageAction {
+			verb = useOnPageWords(s.page)
+		}
+		out = append(out, fmt.Sprintf("    %s: %s", sanitize(o.Label), verb), "      effect   "+sanitize(o.Effect))
 	}
 	return out
 }

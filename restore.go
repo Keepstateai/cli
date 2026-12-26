@@ -31,11 +31,13 @@ func hostedSessionRestore(cr hostedCreds, inv *Invocation) {
 	var env struct {
 		Data restoreAnswer `json:"data"`
 	}
-	if err := hostedMutate(cr, "POST", "/api/v2/sessions/"+url.PathEscape(sess.RecordID)+"/restore", body, &env); err != nil {
+	discard := inv.Bool(discardFlag)
+	retry := fmt.Sprintf("ks session restore %s --checkpoint %s --reason \"...\"", sess.ShortID, ck)
+	if err := sendRestore(cr, url.PathEscape(sess.RecordID), sess.ShortID, retry, body, discard, &env); err != nil {
 		var he *hostedErr
 		if errors.As(err, &he) && he.Type == "ks_restore_scope" {
 			fail(&cliError{Code: exitConflict, Kind: "restore_scope", Message: sanitize(he.Message),
-				NextAction: fmt.Sprintf("ks session restore %s --checkpoint %s --reason \"...\" --accept-affected <the digest above>", sess.ShortID, ck)})
+				NextAction: retry + " --accept-affected <the digest above>" + discardArg(discard)})
 		}
 		die(err)
 	}
@@ -52,6 +54,7 @@ func hostedSessionRestore(cr hostedCreds, inv *Invocation) {
 		if res.StoppedAt != "" {
 			outf("  the restore STOPPED at %s\n", res.StoppedAt)
 		}
+		unsavedWorkLines(res, sess.ShortID)
 		continuationLines(res)
 		if res.HoldID != "" {
 			outf("  queue          HELD (%s); nothing was released\n", res.HoldID)

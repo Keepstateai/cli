@@ -8,7 +8,9 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -57,13 +59,24 @@ type harnessModel struct {
 	Price         *harnessModelPrice   `json:"price,omitempty"`
 	ManagedOffer  *harnessManagedOffer `json:"managed_offer,omitempty"`
 	KeyRoute      *harnessKeyRoute     `json:"key_route,omitempty"`
+	// TestedOn is the runner version of KeepState's own recorded run of this
+	// model on this harness; absent where it has none
+	TestedOn string `json:"tested_on,omitempty"`
 }
 
 type harnessModelPrice struct {
 	Standing    string        `json:"standing"` // priced | unavailable
 	RateVersion string        `json:"rate_version,omitempty"`
 	List        *managedRates `json:"list_microusd_per_mtok,omitempty"`
-	Note        string        `json:"note,omitempty"`
+	// LongContext is the maker's dearer price for a prompt above a length
+	LongContext *harnessLongPrice `json:"list_long_context,omitempty"`
+	Note        string            `json:"note,omitempty"`
+}
+
+type harnessLongPrice struct {
+	AbovePromptTokens int64 `json:"above_prompt_tokens"`
+	Input             int64 `json:"input"`
+	Output            int64 `json:"output"`
 }
 
 type harnessManagedOffer struct {
@@ -242,4 +255,76 @@ func harnessLabel(h catalogHarness) string {
 		return sanitize(h.Name)
 	}
 	return sanitize(h.ID)
+}
+
+// readWrittenWords is a price as what is read and what is written.
+func readWrittenWords(in, out int64) string {
+	return perMtokDollars(in) + " read, " + perMtokDollars(out) + " written"
+}
+
+// modelPriceLines is what each model a person can choose costs: the maker's
+// price, the dearer one for a long prompt, the runner versions KeepState's own
+// runs used (where the catalog states them), and what comes on top by who
+// pays. Nothing is printed for a catalog that states no price. The fee is
+// read from the catalog's own two figures, never assumed.
+func modelPriceLines(hs []catalogHarness) []string {
+	type row struct {
+		id, label string
+		price     *harnessModelPrice
+		tested    []string
+		runs      []string // the harnesses with no run of their own
+	}
+	var rows []*row
+	by := map[string]*row{}
+	anyTested := false
+	fees := map[string]bool{}
+	for _, h := range hs {
+		for _, m := range h.Models {
+			p := m.Price
+			if m.Offer.Standing == "withheld" || p == nil || p.Standing != "priced" || p.List == nil {
+				continue
+			}
+			r := by[m.ID]
+			if r == nil {
+				r = &row{id: m.ID, label: m.label(), price: p}
+				by[m.ID] = r
+				rows = append(rows, r)
+			}
+			if m.TestedOn != "" {
+				anyTested = true
+				r.tested = append(r.tested, harnessLabel(h)+" "+sanitize(m.TestedOn))
+			} else {
+				r.runs = append(r.runs, harnessLabel(h))
+			}
+			if o := m.ManagedOffer; o != nil && o.Standing == "offered" && p.List.Input > 0 && o.Charged.Input > 0 {
+				pct := float64(o.Charged.Input-p.List.Input) * 100 / float64(p.List.Input)
+				fees[strconv.FormatFloat(math.Round(pct*10)/10, 'f', -1, 64)+"%"] = true
+			}
+		}
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	out := []string{"what the models cost (the maker's price, for a million tokens):"}
+	for _, r := range rows {
+		line := "  " + r.label + ": " + readWrittenWords(r.price.List.Input, r.price.List.Output)
+		if l := r.price.LongContext; l != nil {
+			line += "; above " + commas(l.AbovePromptTokens) + " prompt tokens " + readWrittenWords(l.Input, l.Output)
+		}
+		out = append(out, line)
+		if anyTested {
+			t := append([]string(nil), r.tested...)
+			for _, h := range r.runs {
+				t = append(t, h+": no run of its own")
+			}
+			out = append(out, "    tested with "+strings.Join(t, ", "))
+		}
+	}
+	fee := "KeepState's fee"
+	if len(fees) == 1 {
+		for f := range fees {
+			fee = f
+		}
+	}
+	return append(out, "on KeepState's key you pay the maker's price plus "+fee+"; on your own key (or a Claude plan) KeepState charges nothing for the model")
 }

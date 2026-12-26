@@ -245,6 +245,9 @@ func cruiseModels(inv *Invocation) {
 				outln("open model via OpenRouter: it calls an OpenRouter key, your own (ks key add --provider openrouter) or KeepState's where it is offered (--key keepstate); on your own key OpenRouter bills your key at its own price")
 			}
 		}
+		for _, l := range modelPriceLines(c.Harnesses) {
+			outln(l)
+		}
 		outln("under runner: exercised = a record shows the Cruise runner ran it; not_verified = nothing does (no interchangeability is claimed)")
 		if c.Note != "" {
 			outln(sanitize(c.Note))

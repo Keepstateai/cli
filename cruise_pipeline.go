@@ -30,27 +30,31 @@ type plArtifact struct {
 }
 
 type plStage struct {
-	Index         int          `json:"index"`
-	Title         string       `json:"title"`
-	Goal          string       `json:"goal"`
-	Harness       string       `json:"harness"`
-	Model         string       `json:"model"`
-	State         string       `json:"state"`
-	HoldMicroUSD  int64        `json:"hold_microusd"`
-	SpentMicroUSD int64        `json:"spent_microusd"`
-	SpentBasis    string       `json:"spent_basis"`
-	Attempts      int          `json:"jobs"`
-	JobAttempts   int          `json:"attempts"`
-	Verdict       string       `json:"verdict"`
-	JobID         string       `json:"job_id"`
-	Reason        string       `json:"reason"`
-	Role          string       `json:"role"`
-	Acceptance    string       `json:"acceptance"`
-	Note          string       `json:"note"`
-	HeldOut       bool         `json:"held_out"`
-	Ladder        []string     `json:"ladder"`
-	Artifacts     []plArtifact `json:"artifacts"`
-	Failure       *plFailure   `json:"failure"`
+	Index         int    `json:"index"`
+	Title         string `json:"title"`
+	Goal          string `json:"goal"`
+	Harness       string `json:"harness"`
+	Model         string `json:"model"`
+	State         string `json:"state"`
+	HoldMicroUSD  int64  `json:"hold_microusd"`
+	SpentMicroUSD int64  `json:"spent_microusd"`
+	SpentBasis    string `json:"spent_basis"`
+	Attempts      int    `json:"jobs"`
+	JobAttempts   int    `json:"attempts"`
+	Verdict       string `json:"verdict"`
+	JobID         string `json:"job_id"`
+	Reason        string `json:"reason"`
+	Role          string `json:"role"`
+	Acceptance    string `json:"acceptance"`
+	Note          string `json:"note"`
+	HeldOut       bool   `json:"held_out"`
+	// what the service says of a step also judged by hidden tests, and of one
+	// whose result a person accepted; absent from an older service
+	UnseenTests      string       `json:"unseen_tests,omitempty"`
+	AcceptedByPerson string       `json:"accepted_by_person,omitempty"`
+	Ladder           []string     `json:"ladder"`
+	Artifacts        []plArtifact `json:"artifacts"`
+	Failure          *plFailure   `json:"failure"`
 }
 
 type plReceiptStage struct {
@@ -177,8 +181,8 @@ func plStageWords(s string) string {
 var plLevelWords = map[string]string{
 	"low":    "1 to 3 stages on the cheapest models; each stage must pass the project's own tests",
 	"medium": "3 to 5 stages with a QA stage; each stage must pass the project's own tests and its build",
-	"high":   "4 to 6 stages with a review stage and a QA stage on stronger models; held-back checks are asked for and not run yet",
-	"max":    "5 to 8 stages on the strongest models for design, architecture and review; held-back checks are asked for and not run yet",
+	"high":   "4 to 6 stages with a review stage and a QA stage on stronger models; tests the agent does not see judge its code steps too",
+	"max":    "5 to 8 stages on the strongest models for design, architecture and review; tests the agent does not see judge its code steps too",
 }
 
 // plMinCap is the least cap a level can be planned inside.
@@ -267,8 +271,14 @@ func printPipeline(w io.Writer, v *plView) {
 			}
 			autoWords(w, "     ", t)
 		}
-		if s.HeldOut {
-			autoWords(w, "     ", "held-back checks are asked for here and are not run yet")
+		switch {
+		case s.UnseenTests != "":
+			autoWords(w, "     ", s.UnseenTests)
+		case s.HeldOut:
+			autoWords(w, "     ", "this step is also judged by tests the agent does not see")
+		}
+		if s.AcceptedByPerson != "" {
+			autoWords(w, "     ", s.AcceptedByPerson)
 		}
 		if s.State == "review" && s.Reason != "" {
 			autoWords(w, "     ", s.Reason)

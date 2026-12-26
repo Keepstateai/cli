@@ -262,6 +262,19 @@ func hostedMutate(cr hostedCreds, method, path string, body any, out any) error 
 // origin has done the work; only a KS-typed refusal (error.type ks_…) is
 // taken as a pre-admission contract for those.
 func definiteRefusal(resp *http.Response, raw []byte) bool {
+	// a save before going back that failed or did not finish in time: the
+	// service's own refusal, and it says nothing was replaced
+	if resp.StatusCode == http.StatusBadGateway || resp.StatusCode == http.StatusGatewayTimeout {
+		var e struct {
+			Error struct{ Type string } `json:"error"`
+		}
+		if json.Unmarshal(raw, &e) == nil {
+			switch e.Error.Type {
+			case "ks_save_not_possible", "ks_save_before_restore_failed", "ks_restore_save_in_progress":
+				return true
+			}
+		}
+	}
 	if resp.StatusCode == http.StatusServiceUnavailable {
 		// KS-090: a rollout pause and read-only recovery are answered by
 		// the service's guard before any handler runs: nothing was done

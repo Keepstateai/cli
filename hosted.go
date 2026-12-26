@@ -325,7 +325,7 @@ func hostedMeter(cr hostedCreds, inv *Invocation) {
 			if n, ok := mtr["managed_charged_microusd"].(float64); ok {
 				amount = receiptMoney(int64(n)) + " charged"
 			}
-			outf("  model calls on KeepState's key: %s, the provider's list price plus the spread, paid from your purchased credit (ks session usage %s has the detail)\n", amount, sanitize(id))
+			outf("  model calls on KeepState's key: %s, the provider's list price plus the spread, paid from credit (ks session usage %s has the detail)\n", amount, sanitize(id))
 		}
 	})
 }

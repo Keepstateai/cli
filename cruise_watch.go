@@ -99,6 +99,9 @@ type jobLiveStatus struct {
 	// present only while the job runs or is being checked: spend so far and
 	// the signs of life, in the service's own words
 	Live *jobLive `json:"live"`
+	// what decided it where the visible tests did not; absent otherwise
+	Decided *decidedView `json:"decided,omitempty"`
+	page    string       // the job's page, set by fetchJobStatus
 }
 
 type jobLive struct {
@@ -136,6 +139,7 @@ type jobEventRow struct {
 func fetchJobStatus(c hostedCreds, id string) (jobLiveStatus, error) {
 	var st jobLiveStatus
 	err := hostedCall(c, "GET", inContext(c, "/api/jobs/"+id+"/status"), nil, &st)
+	st.page = jobPageURL(c.CTL, id)
 	return st, err
 }
 
@@ -209,11 +213,16 @@ func liveStatusLines(s jobLiveStatus) []string {
 	if s.Review != nil {
 		out = append(out, "  review         "+remainingText(s.Review)+"; the attempts, check results and options: ks cruise review "+s.JobID)
 	}
+	out = append(out, verdictLines(s)...)
 	if len(s.NextActions) == 0 {
 		out = append(out, "  next           nothing to decide")
 	}
 	for _, a := range s.NextActions {
-		out = append(out, "  next           "+sanitize(a.Label)+": "+cruiseVerbFor(a.Action, s.JobID))
+		verb := cruiseVerbFor(a.Action, s.JobID)
+		if a.Action == useOnPageAction {
+			verb = useOnPageWords(s.page)
+		}
+		out = append(out, "  next           "+sanitize(a.Label)+": "+verb)
 	}
 	return out
 }
