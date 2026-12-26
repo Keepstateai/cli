@@ -618,6 +618,7 @@ var publishedRouteFamilies = []string{
 	"/api/v2/queue-holds",
 	"/api/v2/sessions",
 	"/api/v2/tasks",
+	"/api/v2/openapi.json", // public: a restore asks whether the service saves first
 }
 
 // assertOnlyPublishedRoutes fails on any request to a path outside the

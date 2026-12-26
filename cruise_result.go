@@ -83,6 +83,8 @@ func badgeLine(badge string) string {
 		return "verified: the checks passed on exactly these bytes, with the provenance below"
 	case "accepted_without_provenance":
 		return "accepted_without_provenance: NOT verified; no provenance was recorded for these bytes"
+	case badgeByPerson:
+		return "Accepted by a person: not verified; a few tests the agent did not see failed, and a person used the result"
 	case "":
 		return "not reported: NOT verified"
 	}
@@ -399,10 +401,16 @@ func jobStatusWords(st jobLiveStatus) (state, kind, msg string) {
 	case "running", "verifying", "escalating":
 		return "working", "", attempt(st.State)
 	case "review":
+		if waitsForAPerson(st) {
+			return "blocked", "question", "A few hidden tests did not pass: use it, run it again or cancel."
+		}
 		return "blocked", "question", "Review the result."
 	case "accepted":
 		if st.Result != nil && st.Result.Badge == badgeVerified {
 			return "done", "", "Accepted: verified."
+		}
+		if st.Result != nil && st.Result.Badge == badgeByPerson {
+			return "done", "", firstNonEmptyStr(sanitize(st.StateLabel), "Accepted by a person.")
 		}
 		return "done", "", "Accepted without provenance."
 	case "failed":

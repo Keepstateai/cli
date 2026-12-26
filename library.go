@@ -16,6 +16,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -71,6 +72,24 @@ type libraryEntry struct {
 	Reports           *libraryReports `json:"reports,omitempty"`
 	BasedOn           *libraryBasedOn `json:"based_on,omitempty"`
 	Revision          int64           `json:"revision"`
+	// Check is what waits for an owner's or admin's yes, or was told no;
+	// the service gives it to the one who asked and to those who decide
+	Check *libraryCheck `json:"check,omitempty"`
+}
+
+// libraryCheck is the service's own account of an entry's check. A service
+// without the check sends none.
+type libraryCheck struct {
+	State        string   `json:"state"` // waiting | declined | replaced | "" (a line only)
+	Words        string   `json:"words"`
+	Version      int      `json:"version,omitempty"`
+	AddedBy      string   `json:"added_by,omitempty"`
+	Note         string   `json:"note,omitempty"`
+	Reason       string   `json:"reason,omitempty"`
+	Files        []string `json:"files,omitempty"`
+	FilesNote    string   `json:"files_note,omitempty"`
+	Conversation string   `json:"conversation,omitempty"`
+	MayDecide    bool     `json:"may_decide"`
 }
 
 type libraryVersion struct {
@@ -83,6 +102,78 @@ type libraryVersion struct {
 	Model               string  `json:"model"`
 	Instructions        *string `json:"instructions,omitempty"`
 	ChangedFromPrevious bool    `json:"instructions_changed_from_previous"`
+	// where the version stands with the check, and why it was told no
+	ReviewWords  string `json:"review_words,omitempty"`
+	ReviewReason string `json:"review_reason,omitempty"`
+}
+
+// versionReviewWords is a version's standing with the check.
+func versionReviewWords(state string) string {
+	switch state {
+	case "", "approved":
+		return ""
+	case "waiting":
+		return "waits for an owner or admin"
+	case "declined":
+		return "Not let in"
+	case "replaced":
+		return "replaced by a newer one before anyone decided"
+	}
+	return "review " + sanitize(state)
+}
+
+// checkBadge is an entry's check in a few words, for a list.
+func checkBadge(c *libraryCheck) string {
+	if c == nil {
+		return ""
+	}
+	switch c.State {
+	case "waiting":
+		if c.MayDecide {
+			return "waits for your yes"
+		}
+		return "waits for an owner or admin"
+	case "declined":
+		return "not let in"
+	case "replaced":
+		return "no longer waiting"
+	}
+	return ""
+}
+
+// checkLines is the whole of an entry's check: the service's words, then what
+// the one who decides reads, or why it was told no.
+func checkLines(e libraryEntry) {
+	c := e.Check
+	if c == nil {
+		return
+	}
+	if c.Words != "" {
+		printLines([]string{"    " + sanitize(c.Words)})
+	}
+	if c.State != "waiting" || c.Version == 0 {
+		return
+	}
+	outf("    waiting: v%d, added by %s\n", c.Version, sanitize(figure(c.AddedBy)))
+	if c.Note != "" {
+		printLines([]string{"    note: " + sanitize(c.Note)})
+	}
+	if c.Conversation != "" {
+		printLines([]string{"    " + sanitize(c.Conversation)})
+	}
+	if len(c.Files) > 0 {
+		outf("    files (%d):\n", len(c.Files))
+		for _, p := range c.Files {
+			outf("      %s\n", sanitize(p))
+		}
+	}
+	if c.FilesNote != "" {
+		printLines([]string{"    " + sanitize(c.FilesNote)})
+	}
+	if c.MayDecide {
+		outf("    let it in:        ks library review @%s %d approve\n", e.Handle, c.Version)
+		outf("    do not let it in: ks library review @%s %d decline --reason \"why\"\n", e.Handle, c.Version)
+	}
 }
 
 // ---- the organization, and the entry a handle names ------------------------------------
@@ -202,6 +293,9 @@ func firstN(s string, n int) string {
 
 func entryBadges(e libraryEntry) string {
 	var b []string
+	if w := checkBadge(e.Check); w != "" {
+		b = append(b, w)
+	}
 	switch e.State {
 	case "deprecated":
 		w := "deprecated"
@@ -320,6 +414,7 @@ func hostedLibraryShow(cr hostedCreds, inv *Invocation) {
 	vs, verr := fetchVersions(cr, e.ID)
 	emit(map[string]any{"entry": e, "versions": vs, "versions_unavailable": verr != nil}, func() {
 		libraryLine(e)
+		checkLines(e)
 		outf("    your role: %s; %s %s; forks %s\n", e.YourRole, e.Harness, e.Model, map[bool]string{true: "allowed", false: "off"}[e.ForksAllowed])
 		if len(e.Tags) > 0 {
 			outf("    tags: %s\n", sanitize(strings.Join(e.Tags, ", ")))
@@ -339,11 +434,14 @@ func hostedLibraryShow(cr hostedCreds, inv *Invocation) {
 		}
 		outln("    versions (newest first):")
 		for _, v := range vs {
-			rv := ""
-			if v.ReviewState == "pending" || v.ReviewState == "declined" {
-				rv = ", review " + v.ReviewState
+			rv := versionReviewWords(v.ReviewState)
+			if rv != "" {
+				rv = ", " + rv
 			}
 			outf("      v%d  %s%s  %s  %s\n", v.Seq, v.State, rv, firstN(v.PublishedAt, 10), sanitize(v.ReleaseNotes))
+			if v.ReviewReason != "" {
+				printLines([]string{"          why: " + sanitize(v.ReviewReason)})
+			}
 			if v.ChangedFromPrevious {
 				outln("          the instructions changed from the version before")
 			}
@@ -639,7 +737,12 @@ func hostedLibraryPublish(cr hostedCreds, inv *Invocation) {
 	e := resolveLibrary(cr, org, inv.Arg(0), "nothing was published")
 	body := pointBody(inv, "nothing was published")
 	v := publishVersion(cr, e, body)
-	emit(v, func() { outf("published @%s v%d (%s).\n", e.Handle, v.Seq, v.State) })
+	emit(v, func() {
+		outf("published @%s v%d (%s).\n", e.Handle, v.Seq, v.State)
+		if v.ReviewWords != "" {
+			outln(sanitize(v.ReviewWords))
+		}
+	})
 }
 
 func hostedLibraryEdit(cr hostedCreds, inv *Invocation) {
@@ -694,10 +797,28 @@ func hostedLibraryReview(cr hostedCreds, inv *Invocation) {
 	if decision != "approve" && decision != "decline" {
 		fail(&cliError{Code: exitUsage, Kind: "usage", Message: "say approve or decline; nothing was changed"})
 	}
+	body := map[string]any{"decision": decision}
+	if r := strings.TrimSpace(inv.Str("reason")); r != "" {
+		if decision != "decline" {
+			fail(&cliError{Code: exitUsage, Kind: "usage", Message: "--reason goes with decline; nothing was changed"})
+		}
+		body["reason"] = r
+	}
 	var env struct {
 		Data libraryVersion `json:"data"`
 	}
-	if err := hostedMutate(cr, "POST", libPath(e.ID, "/versions/"+url.PathEscape(v)+"/review"), map[string]any{"decision": decision}, &env); err != nil {
+	if err := hostedMutate(cr, "POST", libPath(e.ID, "/versions/"+url.PathEscape(v)+"/review"), body, &env); err != nil {
+		var he *hostedErr
+		if errors.As(err, &he) && (he.Type == "ks_library_reason_required" || he.Type == "ks_body_unknown_field" && strings.Contains(he.Message, "reason")) {
+			ce := classify(err)
+			ce.Message = sanitize(he.Message) + " [" + he.Type + "]"
+			ce.NextAction = fmt.Sprintf("ks library review @%s %s decline --reason \"why\"", e.Handle, v)
+			if he.Type == "ks_body_unknown_field" {
+				ce.Message = "this service takes no reason with a decline; nothing was changed"
+				ce.NextAction = fmt.Sprintf("ks library review @%s %s decline", e.Handle, v)
+			}
+			die(ce)
+		}
 		die(err)
 	}
 	emit(env.Data, func() { outf("@%s v%d: %s (%s).\n", e.Handle, env.Data.Seq, decision, env.Data.ReviewState) })
@@ -746,7 +867,7 @@ func hostedLibrarySettings(cr hostedCreds, inv *Invocation) {
 		out2 = env.Data
 	}
 	emit(out2, func() {
-		outf("who may share: %s; a new version waits for review: %t\n", out2.WhoMayShare, out2.ReviewRequired)
+		outf("who may share: %s; what a member adds waits for an owner or admin: %t\n", out2.WhoMayShare, out2.ReviewRequired)
 	})
 }
 
@@ -794,7 +915,15 @@ func hostedAgentShare(cr hostedCreds, inv *Invocation) {
 	}()
 	emit(map[string]any{"entry": e, "version": v}, func() {
 		outf("shared %s/%s as @%s, version v%d (%s).\n", sess.Name, src.Name, e.Handle, v.Seq, v.State)
-		outln("People in the organization can ask it (ks library connect) or fork it (ks agent fork).")
+		if v.ReviewState == "waiting" {
+			outln(firstNonEmptyStr(sanitize(v.ReviewWords), "Waits for an owner or admin.") + " Nobody else sees it until they say yes.")
+			outln("After that people in the organization can ask it (ks library connect) or fork it (ks agent fork).")
+		} else {
+			if v.ReviewWords != "" {
+				outln(sanitize(v.ReviewWords))
+			}
+			outln("People in the organization can ask it (ks library connect) or fork it (ks agent fork).")
+		}
 		outln("Asking reveals what the agent knows; a fork copies its workspace, but no keys, approvals or connections.")
 	})
 }

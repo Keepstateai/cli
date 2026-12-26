@@ -778,6 +778,9 @@ type checkpointRowClient struct {
 	Usable          *bool  `json:"usable,omitempty"`
 	Position        int    `json:"position,omitempty"`
 	UnusableBecause string `json:"unusable_because,omitempty"`
+	// Name is what the service calls a saved point it took itself ("Before
+	// going back to ..."); most have none
+	Name string `json:"name,omitempty"`
 }
 
 // usable is whether a restore or a fork may name this saved point now.
@@ -812,9 +815,13 @@ func checkpointLine(c checkpointRowClient) string {
 	if c.Position > 0 && c.usable() {
 		pos = fmt.Sprint(c.Position)
 	}
-	return fmt.Sprintf("%-26s %-6s %-8s %-11s %-19s %-26s %s",
+	line := fmt.Sprintf("%-26s %-6s %-8s %-11s %-19s %-26s %s",
 		clip(c.ID, 26), usable, pos, clip(figure(c.State), 11), clip(figure(c.Boundary), 19),
 		clip(task, 26), figure(c.CreatedAt))
+	if c.Name != "" {
+		line += "  " + sanitize(c.Name)
+	}
+	return line
 }
 
 // ks session checkpoints — the saved points a restore may be NAMED against.
@@ -836,6 +843,13 @@ func hostedSessionCheckpoints(cr hostedCreds, inv *Invocation) {
 			sc.Empty = "This session has no saved points recorded."
 		}
 		var notes []string
+		named := false
+		for _, c := range rows {
+			named = named || c.Name != ""
+		}
+		if named {
+			sc.Cols = append(sc.Cols, Col{Title: "Name", Second: true})
+		}
 		for _, c := range rows {
 			task := c.TaskID
 			if task == "" {
@@ -848,7 +862,11 @@ func hostedSessionCheckpoints(cr hostedCreds, inv *Invocation) {
 			if c.Position > 0 && c.usable() {
 				pos = fmt.Sprint(c.Position)
 			}
-			sc.Rows = append(sc.Rows, []string{c.ID, usable, pos, figure(c.State), figure(c.Boundary), figure(c.CreatedAt), task})
+			row := []string{c.ID, usable, pos, figure(c.State), figure(c.Boundary), figure(c.CreatedAt), task}
+			if named {
+				row = append(row, sanitize(c.Name))
+			}
+			sc.Rows = append(sc.Rows, row)
 			if !c.usable() {
 				// a saved point no longer kept, or a failed save, stays
 				// visible with why, and is never offered
@@ -1045,15 +1063,16 @@ func hostedTaskResume(cr hostedCreds, inv *Invocation) {
 	var env struct {
 		Data restoreAnswer `json:"data"`
 	}
-	if err := hostedMutate(cr, "POST", "/api/v2/sessions/"+url.PathEscape(agentSessionID(sess))+"/restore", body, &env); err != nil {
+	discard := inv.Bool(discardFlag)
+	retry := fmt.Sprintf("ks task resume %s --session %s --checkpoint %s --finding \"...\"", t.ID, sess.ShortID, chosen.ID)
+	if err := sendRestore(cr, url.PathEscape(agentSessionID(sess)), sess.ShortID, retry, body, discard, &env); err != nil {
 		var he *hostedErr
 		if errors.As(err, &he) && he.Type == "ks_restore_scope" {
 			// the service listed exactly what a restore would affect and
 			// minted the digest that binds consent to that list. This client
 			// prints its words and composes no list of its own.
 			fail(&cliError{Code: exitConflict, Kind: "restore_scope", Message: sanitize(he.Message),
-				NextAction: fmt.Sprintf("ks task resume %s --session %s --checkpoint %s --finding \"...\" --accept-affected <the digest above>",
-					t.ID, sess.ShortID, chosen.ID)})
+				NextAction: retry + " --accept-affected <the digest above>" + discardArg(discard)})
 		}
 		die(err)
 	}
@@ -1104,6 +1123,7 @@ func hostedTaskResume(cr hostedCreds, inv *Invocation) {
 			outf("                 queue is a separate decision; ks agent queue resume %s --session %s --finding \"...\"\n",
 				a.Name, sess.ShortID)
 		}
+		unsavedWorkLines(res, sess.ShortID)
 		continuationLines(res)
 		if res.Note != "" {
 			outf("  note           %s\n", res.Note)
@@ -1137,6 +1157,11 @@ type restoreAnswer struct {
 	// stack (KS-052): verified, unknown or incompatible. Only verified
 	// supports exact continuation; unknown is NOT established.
 	StackCompatibility string `json:"stack_compatibility"`
+	// UnsavedWork is what became of the work since the last saved point
+	// (saved, nothing_unsaved, discarded), and SavedCheckpoint the point taken
+	// first; a service that saves nothing first sends neither
+	UnsavedWork     string         `json:"unsaved_work,omitempty"`
+	SavedCheckpoint *savedPointRef `json:"saved_checkpoint,omitempty"`
 }
 
 // continuationLines prints the continuation exactly as the service gave it.

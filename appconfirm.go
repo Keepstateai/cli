@@ -22,6 +22,17 @@ type confirmModal struct {
 	yes     func()
 	no      func()
 	details func() // d; nil when there is nothing more to show
+	// choice is a card with two ways to go on: ↑/↓ moves between them and
+	// Enter takes the one picked
+	choice *modalChoice
+}
+
+// modalChoice is the pick on a card with two ways to go on. draw renders the
+// card with a pick; take does it.
+type modalChoice struct {
+	picked int
+	draw   func(picked int) card
+	take   func(picked int)
 }
 
 // windowCtx is what a step started from an agent's window needs of it.
@@ -66,6 +77,23 @@ func (w *windowCtx) key(k keyEvent) bool {
 		w.mu.Unlock()
 		w.restore()
 	}
+	if ch := m.choice; ch != nil {
+		switch {
+		case k.kind == keyUp || k.kind == keyDown:
+			ch.picked = 1 - ch.picked
+			box := ch.draw(ch.picked).render(appTerminalWidth())
+			w.scr.update(func() { w.scr.box = box })
+		case k.kind == keyEnter || k.kind == keyRune && (k.r == 'y' || k.r == 'Y'):
+			closeIt()
+			go ch.take(ch.picked)
+		case k.kind == keyRune && (k.r == 'n' || k.r == 'N'), k.kind == keyEsc, k.kind == keyCtrlC:
+			closeIt()
+			if m.no != nil {
+				m.no()
+			}
+		}
+		return true
+	}
 	switch {
 	case k.kind == keyRune && (k.r == 'y' || k.r == 'Y'):
 		closeIt()
@@ -90,6 +118,12 @@ func appIntercept(w *windowCtx, c *Command, argv []string) bool {
 	}
 	pos := positionals(c, argv[len(c.Path):])
 	switch c.Name() {
+	case "session restore", "task resume":
+		if !restoreAsks(c, argv, pos) {
+			return false
+		}
+		go appRestoreFlow(w, argv)
+		return true
 	case "kill", "session delete":
 		if hasFlag(argv, "execute") || len(pos) == 0 {
 			return false
@@ -279,7 +313,7 @@ func appStopFlow(w *windowCtx, name string, argv []string) {
 		c: card{title: "Stop agent", tone: toneWarn, icon: iconWarn,
 			head: "Stop " + sanitize(name) + "?",
 			lines: []string{
-				"Its current instruction is asked to stop at the next safe point, and nothing more from its queue starts until you release the hold.",
+				"Its current instruction is asked to stop at the next safe point, and whatever waits behind it does not start by itself.",
 				"The session keeps running, so it may still be charged. To save and pause the whole session instead, use /pause.",
 			},
 			actions: [][2]string{{th.bad("y"), "stop it"}, {"n", "keep it working"}}},
@@ -307,6 +341,10 @@ func stoppedLines(name string, data json.RawMessage, width int) string {
 		SessionState string   `json:"session_runtime_state"`
 		Charges      string   `json:"charges"`
 		Resume       string   `json:"resume"`
+		AlreadyHeld  bool     `json:"already_held"`
+		Hold         *struct {
+			ID string `json:"id"`
+		} `json:"hold"`
 	}
 	_ = json.Unmarshal(data, &d)
 	var body []string
@@ -315,7 +353,11 @@ func stoppedLines(name string, data json.RawMessage, width int) string {
 	} else {
 		body = append(body, "No instruction was running.")
 	}
-	body = append(body, "Its queue is held: "+plural(len(d.HeldTasks), "instruction waits", "instructions wait")+", and nothing more starts.")
+	if d.Hold == nil && !d.AlreadyHeld && len(d.HeldTasks) == 0 {
+		body = append(body, "Nothing was waiting, so its queue is not held: your next message runs.")
+	} else {
+		body = append(body, "Its queue is held: "+plural(len(d.HeldTasks), "instruction waits", "instructions wait")+", and nothing more starts.")
+	}
 	if d.Charges != "" {
 		body = append(body, strings.TrimSuffix(sentence(sanitize(d.Charges)), ".")+". /pause saves and pauses it.")
 	}
@@ -383,4 +425,56 @@ func appRunConfirmed(w *windowCtx, argv []string) {
 	w.busy("Running /" + strings.Join(quoteWords(argv), " ") + "…")
 	runSlash(w.scr, argv, make(chan struct{}))
 	w.busy("")
+}
+
+// restoreAsks: a / restore that would run as typed is first asked what becomes
+// of the current work. One already carrying the choice, or missing what the
+// command needs (it says so itself), is not.
+func restoreAsks(c *Command, argv, pos []string) bool {
+	if hasFlag(argv, discardFlag) || len(pos) == 0 || !hasFlag(argv, "checkpoint") {
+		return false
+	}
+	if c.Name() == "task resume" {
+		return hasFlag(argv, "finding")
+	}
+	return hasFlag(argv, "reason")
+}
+
+// restoreCard is the choice the web page offers, saving first picked.
+func restoreCard(picked int) card {
+	mark := func(i int, text string) string {
+		if i == picked {
+			return th.accent("> ") + th.bold(text)
+		}
+		return "  " + text
+	}
+	return card{title: "Go back", tone: toneWarn, icon: iconWarn,
+		head: "Go back to the saved point?",
+		lines: []string{"The whole session returns to it: the files, and what the agents know.",
+			"", mark(0, "Save now first, then go back. Nothing is lost."),
+			mark(1, "Go back without saving. What is not saved is gone for good."),
+			"", "If the machine is switched off, there is nothing to save."},
+		actions: [][2]string{{"↑↓", "choose"}, {"Enter", "go back"}, {"Esc", "stay"}}}
+}
+
+// appRestoreFlow asks before a restore. A service that saves nothing first is
+// not offered the choice: the command runs as typed, as it always has.
+func appRestoreFlow(w *windowCtx, argv []string) {
+	if !serviceSavesFirst(w.cr) {
+		appRunConfirmed(w, argv)
+		return
+	}
+	width := appTerminalWidth()
+	w.ask(&confirmModal{c: restoreCard(0),
+		choice: &modalChoice{draw: restoreCard, take: func(picked int) {
+			run := argv
+			if picked == 1 {
+				run = append(append([]string{}, argv...), "--"+discardFlag)
+			}
+			appRunConfirmed(w, run)
+		}},
+		no: func() {
+			w.scr.Print(dimNotice(iconState, toneDim, "Stayed where you are. Nothing was changed.", width))
+		},
+	})
 }

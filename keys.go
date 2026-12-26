@@ -201,7 +201,7 @@ func hostedKeyList(cr hostedCreds, inv *Invocation) {
 	if _, listed := managedListed(cr); listed {
 		if doc, err := fetchModelKeys(cr); err == nil {
 			facts["managed"], facts["defaults"], facts["defaults_revision"] = doc.Managed, doc.Defaults, doc.Revision
-			managed = managedKeyRows(doc)
+			managed = managedKeyRows(doc, currentContext(cr))
 		}
 	}
 	offerPlan := planKeyOf(keys) == nil && claudePlanListed(cr)

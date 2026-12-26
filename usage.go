@@ -277,7 +277,7 @@ func receiptLines(s *usageSummaryDoc, state string, onKeepState bool) []string {
 			figure(m.InputOutput, "input and output"), figure(m.Cache, "cache"), keySourceText(m.KeySource), sanitize(notRecorded(m.ChargeReason))))
 	}
 	if managed {
-		out = append(out, fmt.Sprintf("  model use on KeepState's key: %s charged, the provider's list price plus the spread, paid from your purchased credit", receiptMoney(managedCharge)))
+		out = append(out, fmt.Sprintf("  model use on KeepState's key: %s charged, the provider's list price plus the spread, paid from credit", receiptMoney(managedCharge)))
 	}
 	b := s.Budget
 	switch {

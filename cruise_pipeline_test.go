@@ -170,7 +170,7 @@ func TestCruisePipelinePlanWaitsForTheBackgroundPlanThenShowsTheCard(t *testing.
 		t.Fatalf("plan: exit %d\n%s%s", code, out, errs)
 	}
 	for _, want := range []string{"pipeline " + fakePipelineID, "PLAN READY TO READ", "1. Design the app (design)", "2. Build the app (build)", "model claude-sonnet-5-5, then claude-opus-5-5", "budget up to $1.50",
-		"done when: the design work is finished and the tests pass", "it must leave docs/DESIGN.md with the headings Overview", "held-back checks are asked for here and are not run yet",
+		"done when: the design work is finished and the tests pass", "it must leave docs/DESIGN.md with the headings Overview", "this step is also judged by tests the agent does not see",
 		"what cannot be checked:", "most it can spend: $5.00", "planned by claude-opus-5-5; planning is free to you", "Next: ks cruise pipeline approve " + fakePipelineID} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the plan card does not say %q:\n%s", want, out)

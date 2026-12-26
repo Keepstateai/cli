@@ -196,6 +196,20 @@ func classify(err error) *cliError {
 	if errors.As(err, &he) {
 		// KS-090: the service's rollout and recovery refusals, by name
 		switch he.Type {
+		case "ks_account_waiting_erasure":
+			// signing in again changes nothing: the website is where the
+			// account is kept
+			var doc struct {
+				Error struct {
+					NextAction string `json:"next_action"`
+				} `json:"error"`
+			}
+			next := "sign in on the website to keep the account"
+			if json.Unmarshal(he.Raw, &doc) == nil && strings.HasPrefix(doc.Error.NextAction, "https://") {
+				next = "open " + sanitize(doc.Error.NextAction) + " and sign in to keep the account"
+			}
+			return &cliError{Code: exitAuth, Kind: he.Type, HTTPStatus: he.Status, WorkStarted: workNo,
+				Message: sanitize(he.Message) + " [" + he.Type + "]", NextAction: next}
 		case "ks_rollout_paused":
 			return &cliError{Code: exitTemporary, Kind: he.Type, HTTPStatus: he.Status, WorkStarted: workNo,
 				Message:    "the service has paused new actions of this kind: " + sanitize(he.Message) + " [ks_rollout_paused]",

@@ -84,7 +84,7 @@
     },
     {
      "flag": "--key KEY",
-     "summary": "the key the agent calls with (with --agent): a key's id or alias, own for your own key, keepstate for KeepState's key (charged from your purchased credit at the provider's list price plus the spread), or claude-plan for your Claude plan sign-in (ks login claude; Claude Code with a Claude model only, billed and limited by your plan, no KeepState charge); default your account's default for the agent's provider, else your one enabled key for it. The provider is the model's: the harness's, or OpenRouter for an open model, which calls an OpenRouter key"
+     "summary": "the key the agent calls with (with --agent): a key's id or alias, own for your own key, keepstate for KeepState's key (charged from credit at the provider's list price plus the spread: purchased credit, credit from KeepState or the free credit of a verified sign-in; an organization gets no free credit), or claude-plan for your Claude plan sign-in (ks login claude; Claude Code with a Claude model only, billed and limited by your plan, no KeepState charge); default your account's default for the agent's provider, else your one enabled key for it. The provider is the model's: the harness's, or OpenRouter for an open model, which calls an OpenRouter key"
     },
     {
      "flag": "--spend-limit DOLLARS",
@@ -755,7 +755,7 @@
   {
    "verb": "task resume",
    "aliases": [],
-   "usage": "ks task resume <instruction> [--session ID] [--checkpoint ID] [--finding TEXT] [--accept-affected DIGEST]",
+   "usage": "ks task resume <instruction> [--session ID] [--checkpoint ID] [--finding TEXT] [--accept-affected DIGEST] [--discard-unsaved]",
    "summary": "run one blocked instruction again as a new attempt from a saved point you name; it never continues the rest of the queue instead",
    "status": "available",
    "surface": "hosted",
@@ -776,6 +776,10 @@
     {
      "flag": "--accept-affected DIGEST",
      "summary": "the digest the service printed with the exact list of other work a restore would return to that moment; consent is bound to that list and never to the word yes"
+    },
+    {
+     "flag": "--discard-unsaved",
+     "summary": "go back without saving the current work first; what was done since the last saved point is gone"
     }
    ]
   },
@@ -1685,7 +1689,7 @@
   {
    "verb": "session restore",
    "aliases": [],
-   "usage": "ks session restore <session> [--checkpoint CHECKPOINT] [--reason TEXT] [--accept-affected DIGEST]",
+   "usage": "ks session restore <session> [--checkpoint CHECKPOINT] [--reason TEXT] [--accept-affected DIGEST] [--discard-unsaved]",
    "summary": "restore a session from a named saved point, and say exactly what continues from it",
    "status": "available",
    "surface": "hosted",
@@ -1701,6 +1705,10 @@
     {
      "flag": "--accept-affected DIGEST",
      "summary": "consent to the exact list of work the service said the restore affects"
+    },
+    {
+     "flag": "--discard-unsaved",
+     "summary": "go back without saving the current work first; what was done since the last saved point is gone"
     }
    ]
   },
@@ -1730,7 +1738,7 @@
    "verb": "agent stop",
    "aliases": [],
    "usage": "ks agent stop <name> [--session ID] [--confirm NAME] [--reason TEXT]",
-   "summary": "stop an agent: its instruction in flight is asked to stop and its queue is held; the session keeps running",
+   "summary": "stop an agent: its instruction in flight is asked to stop and what waits behind it is held; the session keeps running",
    "status": "available",
    "surface": "hosted",
    "flags": [
@@ -3611,11 +3619,15 @@
   {
    "verb": "library review",
    "aliases": [],
-   "usage": "ks library review <handle> <version> <decision> [--organization ID]",
-   "summary": "approve or decline a version that waits for review (an owner or admin)",
+   "usage": "ks library review <handle> <version> <decision> [--reason TEXT] [--organization ID]",
+   "summary": "approve or decline a version that waits for an owner or admin",
    "status": "available",
    "surface": "hosted",
    "flags": [
+    {
+     "flag": "--reason TEXT",
+     "summary": "with decline: why, which the person who asked reads (the service asks for one)"
+    },
     {
      "flag": "--organization ID",
      "summary": "the organization (ks organization list shows yours); default the one this client works in (ks context use)"
@@ -3626,7 +3638,7 @@
    "verb": "library settings",
    "aliases": [],
    "usage": "ks library settings [--who-may-share members|admins] [--review-required] [--no-review-required] [--organization ID]",
-   "summary": "who may share agents in the organization's library, and whether a new version waits for review; without a change flag, what they are now",
+   "summary": "who may share agents in the organization's library, and whether what a member adds waits for an owner or admin; without a change flag, what they are now",
    "status": "available",
    "surface": "hosted",
    "flags": [
@@ -3636,11 +3648,11 @@
     },
     {
      "flag": "--review-required",
-     "summary": "a new version waits for an admin's approval"
+     "summary": "a member's new agent or new version waits for an owner or admin"
     },
     {
      "flag": "--no-review-required",
-     "summary": "a new version answers at once"
+     "summary": "what a member adds is there at once"
     },
     {
      "flag": "--organization ID",

@@ -45,6 +45,11 @@ its file.
 
 - `ks run`, checkpoint, wake, meter: `hosted.go` `hostedRun`, `hostedCheckpoint`, `hostedWake`, `hostedMeter`. The agent start path and its phases: `run_agent.go` `hostedRunAgent`, `phaseDone`.
 - Session list and show, the inventory table: `session.go` `sessionListScreen`, `inventoryCols`, `inventoryCells`; fork and restore: `fork_restore.go`.
+- Going back to a saved point saves first (`ks session restore`, `ks task resume`, `--discard-unsaved`): `restore.go` `hostedSessionRestore`, `tasks.go` `hostedTaskResume`, both through `restore_save.go` `sendRestore` (`unsaved_work` is sent only when discard was chosen; the wait is `restoreWait`), `restoreRefusal` (each refusal with its next step), `unsavedWorkLines`; whether the service saves first is read from its contract (`restore_save.go` `serviceSavesFirst`). In the app the choice card: `appconfirm.go` `appRestoreFlow`, `restoreCard`, `modalChoice`.
+- A job decided by hidden tests, or waiting for a person: `cruise_verdict.go` `verdictLines`, `useOnPageWords` (using such a result is a button on the job's page only).
+- Model prices in `ks cruise models`: `harness.go` `modelPriceLines`. The credit a call on KeepState's key is paid from: `managed_key.go` `modelCreditWords`.
+- The organization library's check by an owner or admin: `library.go` `libraryCheck`, `checkLines`, `hostedLibraryReview` (`--reason` goes with decline).
+- These states against a fake service, with and without them: `service_1226_test.go`.
 - Upload of a folder or file with progress: `file_upload.go` `progressBytes`, `stderrIsTerminal`.
 - Several paths in one `ks file upload` (up to 12, one after the other): `file_upload.go` `hostedFileUpload` (the one entry), `hostedFileUploadMany` (the checks before anything is sent, the loop, the summary, the single tell), `uploadGuarded` (a refusal ends only its own path), `hostedFileUploadOne` (one path, as it always was), `uploadMaxPaths`. A refusal ends only its path because `output.go` `exitFn` is swapped for the length of that path. The parser's last positional repeats through the `command.go` field `More` of `Arg`. Test: `file_upload_many_test.go`.
 

@@ -1,9 +1,9 @@
 // managed_key.go: model calls on KeepState's key.
 //
 // A session's model calls for a provider go on one of your own keys or on
-// KeepState's key. KeepState's key is paid from purchased credit (free credit
-// never pays for it) at the provider's list price plus the spread, and each
-// call is held before it is sent. The account keeps a default per provider
+// KeepState's key. KeepState's key is paid from credit (purchased, given by
+// KeepState, or the free credit of a verified sign-in) at the provider's list
+// price plus the spread, and each call is held before it is sent. The account keeps a default per provider
 // for sessions created without a choice.
 //
 // The service lists KeepState's key as the capability managed_inference.
@@ -304,7 +304,7 @@ func isManagedProvider(p string) bool {
 // KeepState's key: the service's words, its code, and the next step.
 func managedRefusal(he *hostedErr) *cliError {
 	next := map[string]string{
-		"ks_insufficient_credit":       "add credit in the console (Billing); free credit does not pay for model use on KeepState's key. Or use your own key: --key own",
+		"ks_insufficient_credit":       "add credit in the console (Billing); free credit pays for model calls only for a verified sign-in, within a daily limit, and an organization gets none. Or use your own key: --key own",
 		"ks_managed_unavailable":       "use your own key: --key own (ks key list shows your keys)",
 		"ks_managed_model_not_offered": "choose a model KeepState's key offers (ks key list), or use your own key: --key own",
 		"ks_managed_cap_reached":       "use your own key until the account's limit on KeepState's key resets: --key own",
@@ -332,7 +332,7 @@ func harnessProvider(h string) string {
 
 // managedKeyRows are the rows ks key list prints for KeepState's key: one per
 // provider it is offered for now.
-func managedKeyRows(d *modelKeysDoc) []string {
+func managedKeyRows(d *modelKeysDoc, org string) []string {
 	if d == nil || !d.Managed.Available {
 		return nil
 	}
@@ -347,7 +347,7 @@ func managedKeyRows(d *modelKeysDoc) []string {
 		if !ok {
 			continue
 		}
-		state := "list price plus " + strconv.FormatFloat(mp.SpreadPct, 'f', -1, 64) + "%, from purchased credit"
+		state := "list price plus " + strconv.FormatFloat(mp.SpreadPct, 'f', -1, 64) + "%, from " + modelCreditWords(org)
 		if d.defaultFor(p) == "managed" {
 			state += "; the default for new sessions"
 		}
@@ -438,7 +438,7 @@ func printKeyDefaults(d *modelKeysDoc, org string) {
 		var line string
 		switch {
 		case d.defaultFor(p) == "managed" && offered:
-			line = fmt.Sprintf("%-11s %-16s %s, from purchased credit", p, "KeepState's key", spreadText(p, mp))
+			line = fmt.Sprintf("%-11s %-16s %s, from %s", p, "KeepState's key", spreadText(p, mp), modelCreditWords(org))
 		case d.defaultFor(p) == "managed":
 			line = fmt.Sprintf("%-11s %-16s not offered now: %s", p, "KeepState's key", d.notOfferedWhy(p))
 		case offered:
@@ -580,7 +580,7 @@ func hostedSessionKeySet(cr hostedCreds, inv *Invocation) {
 		}
 		facts["binding"] = res
 		if managed {
-			said = append(said, fmt.Sprintf("session %s: %s calls go on KeepState's key (%s, paid from your purchased credit) from the first call after the session next wakes", sess.ShortID, providerName(provider), spreadText(provider, offer)))
+			said = append(said, fmt.Sprintf("session %s: %s calls go on KeepState's key (%s, paid from %s) from the first call after the session next wakes", sess.ShortID, providerName(provider), spreadText(provider, offer), modelCreditWords(currentContext(cr))))
 		} else if plan {
 			said = append(said, fmt.Sprintf("session %s: Claude Code's calls go on your Claude plan (…%s), which your plan bills and limits; KeepState adds no charge", sess.ShortID, k.Last4))
 		} else {
@@ -702,4 +702,14 @@ func withoutStr(xs *[]string, s string) []string {
 		}
 	}
 	return out
+}
+
+// modelCreditWords is the credit a model call on KeepState's key is paid
+// from. The free credit of a verified sign-in pays for it too; an
+// organization's account gets no free credit.
+func modelCreditWords(org string) string {
+	if org != "" {
+		return "the organization's purchased credit or credit from KeepState"
+	}
+	return "purchased credit, credit from KeepState or the free credit of a verified sign-in"
 }

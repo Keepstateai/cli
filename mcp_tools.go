@@ -188,10 +188,10 @@ var mcpTools = []mcpTool{
 		},
 		Target: agentStatusTarget},
 	{Name: "ks_agent_stop", Title: "Stop an agent", Kind: "confirm", Verb: []string{"agent", "stop"}, Destructive: true,
-		Desc:  "Stop an agent: its instruction in flight is asked to stop and its queue is held until a person releases it. The first call does nothing and answers a plan and a confirm value; call again with confirm." + dataNote,
+		Desc:  "Stop an agent: its instruction in flight is asked to stop and whatever waits behind it is held until a person releases it. The first call does nothing and answers a plan and a confirm value; call again with confirm." + dataNote,
 		Props: []mcpProp{pAgentName, pSession, {Name: "reason", Type: "string", Flag: "reason", Desc: "why, recorded with the stop"}},
 		Plan: func(a map[string]any) string {
-			return fmt.Sprintf("Stop agent %s: its instruction in flight is asked to stop and its queue is held until a person releases it. Its session keeps running.", strArg(a, "name"))
+			return fmt.Sprintf("Stop agent %s: its instruction in flight is asked to stop and whatever waits behind it is held until a person releases it. Its session keeps running.", strArg(a, "name"))
 		},
 		Target:         agentStatusTarget,
 		ExtraOnConfirm: func(a map[string]any) []string { return []string{"--confirm=" + strArg(a, "name")} }},

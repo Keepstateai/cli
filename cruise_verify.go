@@ -775,6 +775,11 @@ func cruiseVerify(inv *Invocation) {
 	}
 	code, words := checkReceipt(rec, keys, inv.Bool("trust-before-revocation"))
 	words = controlChars.ReplaceAllString(words, "")
+	// a verified signature is not a passed check: a result a person may use
+	// although a few hidden tests failed is sealed as rejected
+	if code == 0 && rec["result"] == "rejected" && rec["person_may_decide"] == true {
+		words += ". The receipt records that the result did not pass every test: a few hidden tests failed, and only a person on the job's page may use it"
+	}
 	data := map[string]any{"verified": code == 0, "exit": code, "message": words}
 	if code == 0 {
 		if kid, _ := rec["key_id"].(string); kid != "" {

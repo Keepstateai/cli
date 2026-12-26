@@ -602,11 +602,12 @@ type runKeyChoice struct {
 	answered    bool // the account's model keys were read
 	plan        bool // on the account's Claude plan sign-in (claude_plan.go)
 	planKey     customerKey
+	org         string // the context's organization, "" for the personal account
 }
 
 // line is what the run says about a session on KeepState's key.
 func (c runKeyChoice) line(provider string) string {
-	s := provider + " calls go on KeepState's key: " + spreadText(provider, c.offer) + ", paid from your purchased credit"
+	s := provider + " calls go on KeepState's key: " + spreadText(provider, c.offer) + ", paid from " + modelCreditWords(c.org)
 	if c.spend > 0 {
 		s += "; this session's spend limit is " + receiptMoney(c.spend)
 	} else {
@@ -625,7 +626,7 @@ func chooseRunKey(cr hostedCreds, keyArg, provider string, spend *int64) (runKey
 	if keyArg == claudePlanKeyArg {
 		return chooseClaudePlan(cr, provider)
 	}
-	c := runKeyChoice{keyArg: keyArg}
+	c := runKeyChoice{keyArg: keyArg, org: currentContext(cr)}
 	if keyArg == ownKeyArg {
 		c.keyArg = ""
 	}

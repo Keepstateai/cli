@@ -1504,12 +1504,27 @@ func cruiseStatus(inv *Invocation) {
 			job["live"] = live
 		}
 	}
+	// a job that stopped or was accepted says what decided it, from the same
+	// status answer
+	var decided []string
+	switch jstr(job, "state") {
+	case "review", "failed", "accepted":
+		if s, err := fetchJobStatus(c, jstr(job, "id")); err == nil {
+			decided = verdictLines(s)
+			if s.Decided != nil {
+				job["decided"] = s.Decided
+			}
+		}
+	}
 	emit(job, func() {
 		if org := currentContext(c); org != "" {
 			outf("Context: organization %s\n", org)
 		}
 		printJob(job)
 		for _, l := range liveLines(live) {
+			outln(l)
+		}
+		for _, l := range decided {
 			outln(l)
 		}
 	})
