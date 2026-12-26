@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The Claude Code plugin now runs `@keepstateai/cli@0.1.58`.
+
 ## v0.1.58 (2026-12-26)
 
 - Going back to a saved point (`ks session restore`, `ks task resume`, `/restore` in the app) says that the service saves your current work first, waits up to 20 minutes for it, and prints what became of that work and the saved point taken. `--discard-unsaved` goes back without saving; nothing chooses it for you. In the app a card asks, with saving first picked. Each refusal about the current work names its next step, and the list of saved points shows a saved point's name. A service that does not save first is told nothing new and nothing is claimed.
