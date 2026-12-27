@@ -45,6 +45,8 @@ type pendingItem struct {
 	CreatedAt     string `json:"created_at"`
 	AgeSeconds    int64  `json:"age_seconds"`
 	Movable       bool   `json:"movable"`
+	// WaitsResume: a resume decides about it
+	WaitsResume bool `json:"waits_resume,omitempty"`
 }
 
 type pendingView struct {

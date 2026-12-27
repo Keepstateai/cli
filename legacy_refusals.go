@@ -136,13 +136,18 @@ func followUseV2(cr hostedCreds, err error, verb string, inv *Invocation) bool {
 	switch verb {
 	case "wake":
 		progress("resuming it through the workspace route instead (%s): the same resume, keeping its supervision and records in step", sanitize(next))
-		r, rerr := postResume(cr, ws)
+		r, rerr := postResume(cr, ws, waitingSay(inv))
 		if rerr != nil {
 			die(rerr)
 		}
+		note, _ := r["note"].(string)
 		emit(map[string]any{"session_id": ws, "state": r["runtime_state"], "refused": "ks_agent_session_use_v2", "via": next}, func() {
 			progress("session %s resuming through the workspace route (state %s)", ws, figure(r["runtime_state"]))
 			outln(ws)
+			if keptWaiting(note) {
+				progress("%s", sanitize(note))
+				progress("to run what waits: ks resume %s --run-waiting; to drop it: ks resume %s --drop-waiting", ws, ws)
+			}
 		})
 	case "kill":
 		progress("an agent session is deleted through a plan you confirm; planning it instead (this changes nothing)")

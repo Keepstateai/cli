@@ -934,6 +934,9 @@ func hostedAgentOpen(cr hostedCreds, inv *Invocation) {
 				die(rerr)
 			}
 			progress("session %s is resuming because you asked with --resume (state: %s)", sess.ShortID, figure(r["runtime_state"]))
+			if note, _ := r["note"].(string); keptWaiting(note) {
+				progress("%s", sanitize(note))
+			}
 		} else {
 			if inv.Bool("resume") {
 				fail(&cliError{Code: exitConflict, Kind: "not_resumable", Message: fmt.Sprintf("session %s is %s and cannot be resumed: %s", sess.ShortID, stateWords("session_runtime", w.Runtime.State), sanitize(w.Runtime.Note))})
@@ -1570,7 +1573,8 @@ func hostedAgentTell(cr hostedCreds, inv *Invocation) {
 				NextAction: fmt.Sprintf("ks session show %s", sess.ShortID)})
 		}
 		progress("task %s accepted and held; resuming session %s because --resume was given", t.ID, sess.ShortID)
-		r, rerr := postResume(cr, agentSessionID(sess))
+		// this press sent the instruction: it runs when nothing older waits
+		r, rerr := postResume(cr, agentSessionID(sess), map[string]any{"run_task": t.ID})
 		if rerr != nil {
 			ce := classify(rerr)
 			ce.WorkStarted = workYes
@@ -1607,6 +1611,12 @@ func hostedAgentTell(cr hostedCreds, inv *Invocation) {
 		switch {
 		case resumed != nil:
 			outf("  resuming session %s (state: %s) because you asked with --resume; session time is metered again\n", sess.ShortID, figure(resumed["runtime_state"]))
+			if note, _ := resumed["note"].(string); keptWaiting(note) {
+				outln("  this instruction waits behind what was already waiting and has not run")
+				for _, line := range waitingLines(cr, a.ID, a.Name, sess.ShortID, note) {
+					outln(line)
+				}
+			}
 		case strings.HasSuffix(t.Runtime.NextAction, "/resume"):
 			outf("  to run it: ks agent resume %s --session %s (or submit with --resume)\n", a.Name, sess.ShortID)
 		default:
@@ -2744,7 +2754,8 @@ func hostedAgentResume(cr hostedCreds, inv *Invocation) {
 		die(err)
 	}
 	id := agentSessionID(sess)
-	res, err := postResume(cr, id)
+	say := waitingSay(inv)
+	res, err := postResume(cr, id, say)
 	if err != nil {
 		var he *hostedErr
 		if !errors.As(err, &he) || he.Type != "ks_stopping" {
@@ -2765,21 +2776,32 @@ func hostedAgentResume(cr hostedCreds, inv *Invocation) {
 				NextAction:  fmt.Sprintf("ks agent resume %s --session %s", a.Name, sess.ShortID)})
 		}
 		progress("session %s finished stopping after %s; resuming it now", sess.ShortID, waited)
-		if res, err = postResume(cr, id); err != nil {
+		if res, err = postResume(cr, id, say); err != nil {
 			die(err)
 		}
 	}
+	note, _ := res["note"].(string)
 	emit(map[string]any{"session": sess.ID, "agent": a.ID, "runtime_state": res["runtime_state"], "note": res["note"]}, func() {
 		outf("session %s is resuming from its last save (state: %s); session time is metered again\n",
 			sess.ShortID, figure(res["runtime_state"]))
+		if note != "" {
+			outf("  %s\n", sanitize(note))
+		}
+		for _, line := range waitingLines(cr, a.ID, a.Name, sess.ShortID, note) {
+			outln(line)
+		}
 	})
 }
 
-func postResume(cr hostedCreds, id string) (map[string]any, error) {
+func postResume(cr hostedCreds, id string, say ...map[string]any) (map[string]any, error) {
+	body := map[string]any{}
+	if len(say) > 0 && say[0] != nil {
+		body = say[0]
+	}
 	var env struct {
 		Data map[string]any `json:"data"`
 	}
-	if err := hostedMutate(cr, "POST", "/api/v2/sessions/"+url.PathEscape(id)+"/resume", map[string]any{}, &env); err != nil {
+	if err := hostedMutate(cr, "POST", "/api/v2/sessions/"+url.PathEscape(id)+"/resume", body, &env); err != nil {
 		return nil, err
 	}
 	if env.Data == nil {
