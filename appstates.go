@@ -129,7 +129,7 @@ func appParked(cr hostedCreds, scr *screen, keys <-chan keyEvent, sess inventory
 			scr.setBox(nil)
 			state := fmt.Sprint(firstNonNil(r["runtime_state"], "resuming"))
 			scr.Print(notice(iconDone, toneOK, fmt.Sprintf("Resumed %s (%s).", sessLabel(sess), strings.ToLower(sessionWord(state, ""))), appTerminalWidth()))
-			if note, _ := r["note"].(string); keptWaiting(note) {
+			if keptWaiting(r) {
 				scr.Print(notice(iconDone, toneOK, "What waited is still held. /queue lists it.", appTerminalWidth()))
 			}
 			return appAwaitRunning(cr, scr, keys, sess, a)

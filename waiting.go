@@ -6,7 +6,6 @@ package main
 
 import (
 	"net/url"
-	"strings"
 )
 
 // waitingFlags are the two words a person may say at a resume.
@@ -68,13 +67,21 @@ func sayWaiting(cr hostedCreds, inv *Invocation, sessionID string) map[string]an
 	return say
 }
 
-// keptWaiting says whether the service's note tells of work it kept held.
-func keptWaiting(note string) bool { return strings.Contains(note, "says to run or drop them") }
+// keptWaiting reads the resume answer's fields: what stays held, and what the
+// pause cut off that stays stopped. The note is for people and is never read.
+func keptWaiting(res map[string]any) bool {
+	for _, field := range []string{"still_held", "cut_off_held"} {
+		if ids, _ := res[field].([]any); len(ids) > 0 {
+			return true
+		}
+	}
+	return false
+}
 
 // waitingLines lists what an agent still holds after a resume, and the two
 // commands that decide it.
-func waitingLines(cr hostedCreds, agentID, agentName, session, note string) []string {
-	if !keptWaiting(note) {
+func waitingLines(cr hostedCreds, agentID, agentName, session string, res map[string]any) []string {
+	if !keptWaiting(res) {
 		return nil
 	}
 	out := []string{}

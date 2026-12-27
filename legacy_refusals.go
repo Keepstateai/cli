@@ -144,7 +144,7 @@ func followUseV2(cr hostedCreds, err error, verb string, inv *Invocation) bool {
 		emit(map[string]any{"session_id": ws, "state": r["runtime_state"], "refused": "ks_agent_session_use_v2", "via": next}, func() {
 			progress("session %s resuming through the workspace route (state %s)", ws, figure(r["runtime_state"]))
 			outln(ws)
-			if keptWaiting(note) {
+			if keptWaiting(r) {
 				progress("%s", sanitize(note))
 				progress("to run what waits: ks resume %s --run-waiting; to drop it: ks resume %s --drop-waiting", ws, ws)
 			}

@@ -934,7 +934,7 @@ func hostedAgentOpen(cr hostedCreds, inv *Invocation) {
 				die(rerr)
 			}
 			progress("session %s is resuming because you asked with --resume (state: %s)", sess.ShortID, figure(r["runtime_state"]))
-			if note, _ := r["note"].(string); keptWaiting(note) {
+			if note, _ := r["note"].(string); keptWaiting(r) {
 				progress("%s", sanitize(note))
 			}
 		} else {
@@ -1611,9 +1611,9 @@ func hostedAgentTell(cr hostedCreds, inv *Invocation) {
 		switch {
 		case resumed != nil:
 			outf("  resuming session %s (state: %s) because you asked with --resume; session time is metered again\n", sess.ShortID, figure(resumed["runtime_state"]))
-			if note, _ := resumed["note"].(string); keptWaiting(note) {
-				outln("  this instruction waits behind what was already waiting and has not run")
-				for _, line := range waitingLines(cr, a.ID, a.Name, sess.ShortID, note) {
+			if keptWaiting(resumed) {
+				outln("  what was already waiting is still held; an instruction sent behind it has not run")
+				for _, line := range waitingLines(cr, a.ID, a.Name, sess.ShortID, resumed) {
 					outln(line)
 				}
 			}
@@ -2787,7 +2787,7 @@ func hostedAgentResume(cr hostedCreds, inv *Invocation) {
 		if note != "" {
 			outf("  %s\n", sanitize(note))
 		}
-		for _, line := range waitingLines(cr, a.ID, a.Name, sess.ShortID, note) {
+		for _, line := range waitingLines(cr, a.ID, a.Name, sess.ShortID, res) {
 			outln(line)
 		}
 	})

@@ -15,10 +15,12 @@ func TestAResumeSaysRunOrDropOnlyWhenAsked(t *testing.T) {
 			t.Errorf("with %q the resume says %q, want %q", flag, got, want)
 		}
 	}
-	if !keptWaiting("x; 1 instruction that waited is held until a person says to run or drop them") {
-		t.Error("the service's words for kept work are not recognised")
+	for _, field := range []string{"still_held", "cut_off_held"} {
+		if !keptWaiting(map[string]any{field: []any{"task_1"}}) {
+			t.Errorf("%s in the answer is not read as kept work", field)
+		}
 	}
-	if keptWaiting("the session is running; what waited runs now") {
-		t.Error("work that runs is said to be kept")
+	if keptWaiting(map[string]any{"note": "1 instruction that waited is held until a person says to run or drop them"}) {
+		t.Error("the note's words are read; only the fields may be")
 	}
 }
