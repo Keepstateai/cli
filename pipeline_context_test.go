@@ -29,7 +29,7 @@ func TestPipelinesRefuseToWorkFromAnOrganizationsContext(t *testing.T) {
 	}
 	for name, args := range map[string][]string{
 		"plan":    {"cruise", "pipeline", "plan", "--goal", "g"},
-		"create":  {"cruise", "pipeline", "create", "--file", plan},
+		"create":  {"cruise", "pipeline", "create", "--from", plan},
 		"answer":  {"cruise", "pipeline", "answer", fakePlanRecID, "--stop"},
 		"approve": {"cruise", "pipeline", "approve", fakePipelineID, "--yes"},
 		"retry":   {"cruise", "pipeline", "retry", fakePipelineID, "--goal", "other"},
@@ -43,7 +43,7 @@ func TestPipelinesRefuseToWorkFromAnOrganizationsContext(t *testing.T) {
 		if got := f.seen()[before:]; len(got) != 0 {
 			t.Errorf("%s asked the service before refusing: %v", name, got)
 		}
-		out, errs, code = ksIn(t, bin, cfg, dir, append([]string{"--json"}, args...)...)
+		out, errs, code = ksIn(t, bin, cfg, dir, append(append([]string{}, args...), "--json")...)
 		if code != exitUsage || !strings.Contains(out+errs, `"code":"ks_context_unsupported"`) || !strings.Contains(out+errs, `"work_started":"no"`) {
 			t.Errorf("%s --json: exit %d\n%s%s", name, code, out, errs)
 		}
@@ -53,7 +53,7 @@ func TestPipelinesRefuseToWorkFromAnOrganizationsContext(t *testing.T) {
 		if code != 0 || !strings.HasPrefix(out, ownPipelinesLine+"\n") {
 			t.Errorf("%s: exit %d\n%s%s", name, code, out, errs)
 		}
-		out, _, code = ksIn(t, bin, cfg, dir, append([]string{"--json"}, args...)...)
+		out, _, code = ksIn(t, bin, cfg, dir, append(append([]string{}, args...), "--json")...)
 		if code != 0 || !strings.HasPrefix(out, "{") {
 			t.Errorf("%s --json: exit %d, the output is not only the answer:\n%s", name, code, out)
 		}
