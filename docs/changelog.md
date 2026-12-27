@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.59 (2026-12-27)
 
 - `ks cruise pipeline` in an organization's context (`ks context use`): pipelines run on your own account only, and these verbs ran there, on your own account and credit, without saying so. `plan`, `create`, `answer`, `approve`, `retry` and `stop` now refuse before any request and name the organization and `ks context use personal`; `list`, `show` and `ks cruise why` on a pipeline still answer, saying first that the pipelines are your own.
 - The README, `ks help kill` and the command list say that `ks kill` ends a session for good: it cannot be woken, restored or forked, not even from its saved points. To stop and come back, save with `--stop` and wake.
