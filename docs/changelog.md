@@ -4,6 +4,7 @@
 
 - The README, `ks help kill` and the command list say that `ks kill` ends a session for good: it cannot be woken, restored or forked, not even from its saved points. To stop and come back, save with `--stop` and wake.
 - The Claude Code plugin now runs `@keepstateai/cli@0.1.58`.
+- `ks session auto` and `ks help session auto` say what Auto Mode does today: it asks about nothing, so the agent also deletes, sends and spends by itself and answers its own questions; its limit still counts. They said that deleting files still waits for you, which is no longer so.
 
 ## v0.1.58 (2026-12-26)
 

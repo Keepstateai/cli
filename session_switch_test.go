@@ -232,7 +232,7 @@ func TestSessionAutoShowsAndSwitchesAutoMode(t *testing.T) {
 	env := fastEnv(cfg)
 
 	out, errs, code := auditExec(t, bin, cfg, dir, env, "session", "auto", "fleetrun")
-	if code != 0 || !strings.Contains(out, "Auto Mode is on: the agent runs everything without asking, except deleting files") {
+	if code != 0 || !strings.Contains(out, "Auto Mode is on: it asks about nothing. It also deletes, sends and spends by itself") {
 		t.Fatalf("show: %d\n%s%s", code, out, errs)
 	}
 	out, errs, code = auditExec(t, bin, cfg, dir, env, "session", "auto", "off", "fleetrun")
@@ -346,5 +346,19 @@ func TestTheNetworkWordsDoNotOverclaimWhatStaysUnreachable(t *testing.T) {
 	b, _ := os.ReadFile("session_switch.go")
 	if !strings.Contains(string(b), "KeepState's internal services") {
 		t.Error("the verb's always-blocked note must name KeepState's internal services")
+	}
+}
+
+// BACKLOG-1149: Auto asks about nothing, deleting included, so no file of the
+// client may promise that anything still waits for a person with Auto on.
+func TestNothingPromisesThatAutoStillAsks(t *testing.T) {
+	for _, f := range []string{"session_switch.go", "main.go", "commands.json", "README.md", "docs/skill.md", "help.go", "mcp-tools.json"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "except deleting") {
+			t.Errorf("%s still says Auto stops for a deletion", f)
+		}
 	}
 }

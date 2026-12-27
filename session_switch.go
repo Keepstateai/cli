@@ -2,8 +2,8 @@
 //
 //	ks session network [on|off] [session]   whether the session's machine can
 //	                                        reach the public internet
-//	ks session auto    [on|off] [session]   whether the agent runs everything
-//	                                        without asking, except deleting files
+//	ks session auto    [on|off] [session]   whether the agent asks about
+//	                                        anything (Auto asks about nothing)
 //
 // With no state, each shows the switch and what it means. With on or off, it
 // changes the switch against the revision just read, in any state the session
@@ -49,7 +49,7 @@ var networkSwitch = sessionSwitch{
 
 var autoSwitch = sessionSwitch{
 	verb: "auto", field: "permission_mode", on: "auto", off: "manual", label: "Auto Mode",
-	onText:        "on: the agent runs everything without asking, except deleting files, which still waits for you",
+	onText:        "on: it asks about nothing. It also deletes, sends and spends by itself, and answers its own questions. Its limit still counts.",
 	offTxt:        "off: every request asks you first",
 	effectRunning: "in effect from the next permission request; earlier decisions are unchanged", effectLater: "in effect from the next permission request",
 }

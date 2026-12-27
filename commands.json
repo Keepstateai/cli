@@ -4771,7 +4771,7 @@
    "verb": "session auto",
    "aliases": [],
    "usage": "ks session auto [state] [session]",
-   "summary": "whether a session's agent runs everything without asking, except deleting files (Auto Mode, on by default); with on or off, switch it",
+   "summary": "whether a session's agent asks about anything (Auto Mode, on by default: it asks about nothing, deleting included); with on or off, switch it",
    "status": "available",
    "surface": "hosted"
   },
