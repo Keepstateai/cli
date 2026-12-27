@@ -142,10 +142,10 @@
    "verb": "kill",
    "aliases": [],
    "usage": "ks kill <session> [--force]",
-   "summary": "destroy a session (guarded: checkpoint first)",
+   "summary": "end a session for good (guarded: checkpoint first)",
    "status": "available",
    "surface": "hosted",
-   "safety": "Refuses a session that has no saved checkpoint, because killing it would destroy unsaved work, and names both ways out: `ks checkpoint <id> --stop` saves and stops it, `ks kill <id> --force` destroys it anyway.",
+   "safety": "Ending is final: a killed session cannot be woken, restored or forked, not even from its saved points. Refuses a session that has no saved checkpoint, because killing it would destroy unsaved work, and names both ways out: `ks checkpoint <id> --stop` saves and stops it, so it can be woken later; `ks kill <id> --force` ends it anyway.",
    "safetyMeasured": "2026-09-09, DEC-01 command gate, released client against a disposable account. The guard is enforced by the daemon, not the client, so it holds for every caller including the console.",
    "flags": [
     {

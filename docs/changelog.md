@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The README, `ks help kill` and the command list say that `ks kill` ends a session for good: it cannot be woken, restored or forked, not even from its saved points. To stop and come back, save with `--stop` and wake.
 - The Claude Code plugin now runs `@keepstateai/cli@0.1.58`.
 
 ## v0.1.58 (2026-12-26)

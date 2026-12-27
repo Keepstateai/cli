@@ -1,8 +1,9 @@
 # ks — the KeepState CLI
 
-Durable agent sessions: run an AI agent in a microVM, checkpoint it,
-kill it, wake it — and it resumes mid-sentence, files, memory, and
-running processes intact.
+Durable agent sessions: run an AI agent in a microVM, save it, park it,
+wake it, and it resumes mid-sentence, files, memory, and running
+processes intact. `ks kill` ends a session for good: it cannot be woken
+again, not even from its saved points.
 
 This is the thin client. Every verb terminates at the KeepState
 control plane; the client is a key, the building is
