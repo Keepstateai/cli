@@ -2317,8 +2317,9 @@ func hosted(run func(cr hostedCreds, inv *Invocation)) func(*Invocation) {
 		if !ok {
 			fail(&cliError{Code: exitAuth, Kind: "not_signed_in", Message: "Not signed in. Run: ks login", NextAction: "ks login"})
 		}
-		checkNewNames(inv)     // before the capability check: no request for a name the service refuses
-		checkManagedFlags(inv) // nor for a key choice or a spend limit that cannot be what was meant
+		checkNewNames(inv)            // before the capability check: no request for a name the service refuses
+		checkManagedFlags(inv)        // nor for a key choice or a spend limit that cannot be what was meant
+		checkPipelineContext(cr, inv) // nor anything of a pipeline from an organization's context
 		requireCapability(cr, inv.Cmd)
 		run(cr, inv)
 	}
