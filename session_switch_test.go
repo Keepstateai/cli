@@ -349,7 +349,7 @@ func TestTheNetworkWordsDoNotOverclaimWhatStaysUnreachable(t *testing.T) {
 	}
 }
 
-// BACKLOG-1149: Auto asks about nothing, deleting included, so no file of the
+// Auto asks about nothing, deleting included, so no file of the
 // client may promise that anything still waits for a person with Auto on.
 func TestNothingPromisesThatAutoStillAsks(t *testing.T) {
 	for _, f := range []string{"session_switch.go", "main.go", "commands.json", "README.md", "docs/skill.md", "help.go", "mcp-tools.json"} {
