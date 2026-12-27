@@ -54,6 +54,8 @@ type pendingView struct {
 	QueueRevision string        `json:"queue_revision"`
 	Active        *pendingItem  `json:"active"`
 	Pending       []pendingItem `json:"pending"`
+	// CutOff is the instruction a pause cut off and that has not carried on
+	CutOff string `json:"cut_off_task_id,omitempty"`
 }
 
 func fetchPending(cr hostedCreds, agentID string) (pendingView, error) {

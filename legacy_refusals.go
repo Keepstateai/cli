@@ -136,7 +136,7 @@ func followUseV2(cr hostedCreds, err error, verb string, inv *Invocation) bool {
 	switch verb {
 	case "wake":
 		progress("resuming it through the workspace route instead (%s): the same resume, keeping its supervision and records in step", sanitize(next))
-		r, rerr := postResume(cr, ws, waitingSay(inv))
+		r, rerr := postResume(cr, ws, sayWaiting(cr, inv, ws))
 		if rerr != nil {
 			die(rerr)
 		}

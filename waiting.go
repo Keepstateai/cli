@@ -29,6 +29,45 @@ func waitingSay(inv *Invocation) map[string]any {
 	return map[string]any{}
 }
 
+// sayWaiting is the resume's body for this session. Run and drop name what was
+// read and shown a moment ago, so that nothing which arrives afterwards is run
+// or dropped unseen: the service keeps it held and names it.
+func sayWaiting(cr hostedCreds, inv *Invocation, sessionID string) map[string]any {
+	say := waitingSay(inv)
+	word, _ := say["waiting"].(string)
+	if word == "" {
+		return say
+	}
+	agents, err := fetchAgents(cr, sessionID)
+	if err != nil {
+		die(err)
+	}
+	seen := []string{}
+	for _, a := range agents {
+		pv, err := fetchPending(cr, a.ID)
+		if err != nil {
+			die(err)
+		}
+		for _, it := range pv.Pending {
+			if !it.WaitsResume {
+				continue
+			}
+			words := sanitize(it.Summary)
+			if words == "" {
+				words = it.TaskID
+			}
+			progress("to %s: %s", word, clip(words, 80))
+			seen = append(seen, it.TaskID)
+		}
+		if pv.CutOff != "" {
+			progress("to %s: the instruction the pause cut off (%s)", word, pv.CutOff)
+			seen = append(seen, pv.CutOff)
+		}
+	}
+	say["seen"] = seen
+	return say
+}
+
 // keptWaiting says whether the service's note tells of work it kept held.
 func keptWaiting(note string) bool { return strings.Contains(note, "says to run or drop them") }
 

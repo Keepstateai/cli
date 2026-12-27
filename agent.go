@@ -2754,7 +2754,7 @@ func hostedAgentResume(cr hostedCreds, inv *Invocation) {
 		die(err)
 	}
 	id := agentSessionID(sess)
-	say := waitingSay(inv)
+	say := sayWaiting(cr, inv, id)
 	res, err := postResume(cr, id, say)
 	if err != nil {
 		var he *hostedErr
