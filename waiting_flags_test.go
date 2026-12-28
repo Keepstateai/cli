@@ -19,6 +19,7 @@ type resumeCtl struct {
 	empty bool
 	// breaks: the second reading of what the service serves fails
 	breaks bool
+	cause  string
 	reads  int
 	bodies []string
 }
@@ -47,7 +48,7 @@ func (c *resumeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/v2/agents":
 		env(map[string]any{"items": []any{map[string]any{"id": "agent_1", "session_id": "session_1", "name": "main", "is_primary": true}}})
 	case "/api/v2/agents/agent_1/pending":
-		items := []any{map[string]any{"task_id": "tsk_2", "summary": "write the release notes", "waits_resume": true}}
+		items := []any{map[string]any{"task_id": "tsk_2", "summary": "write the release notes", "waits_resume": true, "hold_cause": c.cause}}
 		if c.empty {
 			items = []any{}
 		}

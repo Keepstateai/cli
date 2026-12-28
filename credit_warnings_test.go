@@ -61,7 +61,7 @@ func TestCreditWarningsShowAndSet(t *testing.T) {
 	if code != 0 || len(sent) != 1 || !strings.HasPrefix(sent[0], "GET /api/v2/credit-warnings") || !strings.Contains(said, "your account is told when less than $5.00 of credit is left, and again below $2.00 (the service's own amounts)") {
 		t.Errorf("show: %d %q\n%s", code, sent, said)
 	}
-	said, code, sent = run("credit", "warnings", "set", "--first", "5", "--again", "2", "--org", "org_a")
+	said, code, sent = run("credit", "warnings", "set", "--first", "5", "--again", "2", "--organization", "org_a")
 	if code != 0 || len(sent) != 1 || !strings.HasPrefix(sent[0], "PUT /api/v2/orgs/org_a/credit-warnings") || !strings.Contains(sent[0], `"low_microusd":5000000`) || !strings.Contains(sent[0], `"last_microusd":2000000`) || !strings.Contains(said, "Saved. organization org_a is told") {
 		t.Errorf("set: %d %q\n%s", code, sent, said)
 	}

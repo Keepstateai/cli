@@ -11,6 +11,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -378,7 +379,18 @@ func hostedBudgetAsk(cr hostedCreds, inv *Invocation) {
 	var env struct {
 		Data customerBudgetRaise `json:"data"`
 	}
-	if err := hostedMutate(cr, "POST", "/api/v2/orgs/"+url.PathEscape(org)+"/budgets/"+url.PathEscape(b.ID)+"/raise-requests", body, &env); err != nil {
+	route := "/api/v2/orgs/" + url.PathEscape(org) + "/budgets/" + url.PathEscape(b.ID) + "/raise-requests"
+	err := hostedMutate(cr, "POST", route, body, &env)
+	// a service that keeps no reason yet refuses the whole request for the
+	// field, having done nothing: it is asked once more without it, and said
+	var he *hostedErr
+	if _, gave := body["reason"]; gave && errors.As(err, &he) && he.Type == "ks_body_unknown_field" {
+		delete(body, "reason")
+		if err = hostedMutate(cr, "POST", route, body, &env); err == nil {
+			progress("this service does not keep a reason yet: the request was sent without yours")
+		}
+	}
+	if err != nil {
 		die(orgErr(err, "nothing was sent"))
 	}
 	d := env.Data

@@ -47,6 +47,8 @@ type pendingItem struct {
 	Movable       bool   `json:"movable"`
 	// WaitsResume: a resume decides about it
 	WaitsResume bool `json:"waits_resume,omitempty"`
+	// HoldCause: why it is held, "paused" or "paused_at_limit" for a pause
+	HoldCause string `json:"hold_cause,omitempty"`
 }
 
 type pendingView struct {

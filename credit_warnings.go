@@ -14,10 +14,10 @@ type customerCreditWarnings struct {
 	Chosen       bool  `json:"chosen"`
 }
 
-// warningsPlace is the route and whose amounts it holds: --org, else the
+// warningsPlace is the route and whose amounts it holds: --organization, else the
 // organization of the context, else the person's own.
 func warningsPlace(cr hostedCreds, inv *Invocation) (path, whose string) {
-	org := strings.TrimSpace(inv.Str("org"))
+	org := strings.TrimSpace(inv.Str("organization"))
 	if org == "" {
 		org = currentContext(cr)
 	}
