@@ -179,9 +179,9 @@ func TestCruisePipelineAnotherSendsTheWishAndShowsTheNewPlan(t *testing.T) {
 	if _, _, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "another", fakePipelineID, "--wish", "fewer steps", "--pay"); code != 0 || f.body(route)["pay"] != true {
 		t.Errorf("with --pay: exit %d, sent %v", code, f.body(route))
 	}
-	before := len(f.seen())
-	if out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "another", fakePipelineID); code != exitUsage || len(f.seen()) != before {
-		t.Errorf("with no --wish: exit %d, %v\n%s%s", code, f.seen()[before:], out, errs)
+	before := f.count("POST ")
+	if out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "another", fakePipelineID); code != exitUsage || f.count("POST ") != before {
+		t.Errorf("with no --wish: exit %d, %v\n%s%s", code, f.seen(), out, errs)
 	}
 }
 

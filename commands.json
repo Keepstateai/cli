@@ -4998,6 +4998,28 @@
      "summary": "return at once instead of waiting for the plan to be made (read it later with ks cruise pipeline show)"
     }
    ]
+  },
+  {
+   "verb": "cruise pipeline another",
+   "aliases": [],
+   "usage": "ks cruise pipeline another <pipeline> [--wish TEXT] [--pay] [--no-wait]",
+   "summary": "have another plan suggested for a draft pipeline, saying what should be different; the plan there is stays until you approve one, and approving either discards the other",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--wish TEXT",
+     "summary": "what should be different, in a few sentences"
+    },
+    {
+     "flag": "--pay",
+     "summary": "once today's plans are used, pay for this one from your credit, up to $2.50; it changes nothing while a plan of the day is left"
+    },
+    {
+     "flag": "--no-wait",
+     "summary": "return at once with the plan's id instead of waiting for it (read it later with ks cruise pipeline show)"
+    }
+   ]
   }
  ]
 }
