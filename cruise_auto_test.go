@@ -300,14 +300,14 @@ func TestCruiseAutoApproveRefusesAPlanWhoseWordsDiffer(t *testing.T) {
 func TestCruiseAutoStatusReceiptAndDiscard(t *testing.T) {
 	f, bin, cfg := startAutoFake(t)
 	out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "auto", "status", fakePlanID)
-	if code != 0 || !strings.Contains(out, "what done means (today 0 of 2 pass)") || !strings.Contains(out, "next: ks cruise auto approve "+fakePlanID) || !strings.Contains(out, "Planning is free to you") {
+	if code != 0 || !strings.Contains(out, "what done means (today 0 of 2 pass)") || !strings.Contains(out, "next: ks cruise auto approve "+fakePlanID) || strings.Contains(out, "Planning is free to you") {
 		t.Fatalf("status: exit %d\n%s%s", code, out, errs)
 	}
 	if out, _, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "auto", "status"); code != 0 || !strings.Contains(out, fakePlanID) {
 		t.Fatalf("status list: %d %s", code, out)
 	}
 	out, errs, code = ksIn(t, bin, cfg, t.TempDir(), "cruise", "auto", "receipt", fakePlanID, "--sources")
-	if code != 0 || !strings.Contains(out, "1. Checked independently:") || !strings.Contains(out, "! 3. Re-checkable:") || !strings.Contains(out, "from: job job_0123456789ab") || !strings.Contains(out, "planning: free.") {
+	if code != 0 || !strings.Contains(out, "1. Checked independently:") || !strings.Contains(out, "! 3. Re-checkable:") || !strings.Contains(out, "from: job job_0123456789ab") || !strings.Contains(out, "planning: ") || strings.Contains(out, "planning: free") {
 		t.Fatalf("receipt: exit %d\n%s%s", code, out, errs)
 	}
 	if out, _, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "auto", "receipt", fakePlanID, "--json"); code != 0 || !strings.Contains(out, `"lines"`) {

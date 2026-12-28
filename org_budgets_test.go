@@ -16,9 +16,11 @@ import (
 )
 
 type orgBudgetsCtl struct {
-	mu   sync.Mutex
-	sent []string
-	keys map[string]string
+	hidden   bool
+	noReason bool
+	mu       sync.Mutex
+	sent     []string
+	keys     map[string]string
 }
 
 func (c *orgBudgetsCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -38,6 +40,9 @@ func (c *orgBudgetsCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	platB := map[string]any{"id": "obud_plat", "scope_kind": "team", "scope_id": "oteam_plat", "scope_name": "Platform", "scope_path": []string{"Engineering", "Platform"}, "period": "month",
 		"amount_microusd": 500000000, "alert_pcts": []int{50, 80, 100}, "charged_microusd": nil, "held_microusd": nil, "percent": nil, "status": "unavailable", "revision": 7}
 	plat := map[string]any{"id": "oteam_plat", "name": "Platform", "path": []string{"oteam_eng", "oteam_plat"}, "path_names": []string{"Engineering", "Platform"}, "depth": 2, "revision": 5, "members": []any{}}
+	if c.hidden {
+		platB["status"] = "set"
+	}
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/v2/orgs/org_a/budgets":
 		env(200, map[string]any{"items": []any{orgB, platB}, "next_cursor": ""})
@@ -56,6 +61,9 @@ func (c *orgBudgetsCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		env(200, platB)
 	case r.Method == "DELETE" && r.URL.Path == "/api/v2/orgs/org_a/budgets/obud_org":
 		env(200, map[string]any{"id": "obud_org", "cleared": true})
+	case r.Method == "POST" && r.URL.Path == "/api/v2/orgs/org_a/budgets/obud_plat/raise-requests" && c.noReason && strings.Contains(string(b), `"reason"`):
+		w.WriteHeader(400)
+		_, _ = w.Write([]byte(`{"schema_version":2,"request_id":"r","error":{"code":"ks_body_unknown_field","type":"ks_body_unknown_field","message":"the request body carries a field this route does not take","retryable":false,"work_started":"no","next_action":""}}`))
 	case r.Method == "POST" && r.URL.Path == "/api/v2/orgs/org_a/budgets/obud_plat/raise-requests":
 		env(201, map[string]any{"id": "obrr_1", "budget_id": "obud_plat", "amount_microusd": 800000000, "recipients": []string{"acct_x", "acct_y"}, "words": "Asked the 2 people who may raise the Platform team's budget"})
 	case r.Method == "GET" && r.URL.Path == "/api/v2/orgs/org_a/spend" && r.URL.Query().Get("by") == "day" && r.URL.Query().Get("period") == "2026-10":
@@ -127,6 +135,32 @@ func TestOrganizationBudgetVerbs(t *testing.T) {
 	// show by team name; clear by "organization"; ask by id
 	if out, _, code := run("budget", "show", "Platform", "--organization", "org_a"); code != 0 || !strings.Contains(out, "spent unavailable") || !strings.Contains(out, "saved and paused, never killed") {
 		t.Errorf("budget show: %d %s", code, out)
+	}
+	// a budget the reader may set and whose spend is not theirs to read
+	c.mu.Lock()
+	c.hidden = true
+	c.mu.Unlock()
+	if out, _, code := run("budget", "show", "Platform", "--organization", "org_a"); code != 0 || !strings.Contains(out, "spend not shown to you") || strings.Contains(out, "unavailable") || strings.Contains(out, "; set") {
+		t.Errorf("a hidden spend: %d %s", code, out)
+	}
+	c.mu.Lock()
+	c.hidden = false
+	c.mu.Unlock()
+	if out, _, code := run("budget", "ask", "obud_plat", "--monthly", "800", "--reason", "the release week", "--organization", "org_a"); code != 0 || !strings.Contains(c.last("POST /api/v2/orgs/org_a/budgets/obud_plat/raise-requests"), `"reason":"the release week"`) {
+		t.Errorf("budget ask --reason: %d %s", code, out)
+	}
+	// an older service takes no reason: the request still goes, and says so
+	c.mu.Lock()
+	c.noReason = true
+	c.mu.Unlock()
+	if out, errs, code := run("budget", "ask", "obud_plat", "--monthly", "800", "--reason", "the release week", "--organization", "org_a"); code != 0 || !strings.Contains(errs, "sent without yours") || !strings.Contains(out, "Asked the 2 people") || strings.Contains(c.last("POST /api/v2/orgs/org_a/budgets/obud_plat/raise-requests"), `"reason"`) {
+		t.Errorf("budget ask --reason on an older service: %d %s%s", code, out, errs)
+	}
+	c.mu.Lock()
+	c.noReason = false
+	c.mu.Unlock()
+	if _, _, code := run("budget", "ask", "obud_plat", "--reason", strings.Repeat("x", 201), "--organization", "org_a"); code != exitUsage {
+		t.Errorf("a reason too long: %d", code)
 	}
 	if out, _, code := run("budget", "clear", "organization", "--organization", "org_a"); code != 0 || !strings.Contains(c.last("DELETE"), "expected_revision=2") || !strings.Contains(out, "Cleared the budget of the organization") {
 		t.Errorf("budget clear: %d %s %q", code, out, c.last("DELETE"))

@@ -322,7 +322,7 @@ func printAuto(w io.Writer, v *autoView, checks []autoCheck, notChecked []string
 		autoWords(w, "  ", c.DataClass+".")
 		autoWords(w, "  ", "you get "+c.Delivery+".")
 	}
-	autoWords(w, "  ", v.Planning.Line+" Planning is free to you.")
+	autoWords(w, "  ", v.Planning.Line)
 	if v.Refusal != nil && v.Refusal.Message != "" {
 		autoWords(w, "  ", v.Refusal.Message)
 	}
@@ -577,7 +577,7 @@ func hostedCruiseAutoReceipt(cr hostedCreds, inv *Invocation) {
 			autoWords(os.Stdout, "  ", "started from: "+rc.StartedFrom+".")
 		}
 		if rc.Planning != "" {
-			autoWords(os.Stdout, "  ", "planning: free. "+rc.Planning)
+			autoWords(os.Stdout, "  ", "planning: "+rc.Planning)
 		}
 		outf("  manifest %s, event chain head %s\n", short(rc.ManifestSHA), short(rc.EventHead))
 	})

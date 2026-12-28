@@ -322,6 +322,9 @@ func appWindow(cr hostedCreds, scr *screen, keys <-chan keyEvent, sess inventory
 		scr.hint = appWindowHint()
 		scr.suggest = func(in string) []string { return slashSuggestions(in, 6) }
 	})
+	if _, held := win.hold(); held {
+		go offerWaiting(wctx) // what a pause left waiting, run or drop
+	}
 	leave := func() {
 		leaving.Store(true)
 		status.leave()
@@ -411,6 +414,7 @@ func appWindow(cr hostedCreds, scr *screen, keys <-chan keyEvent, sess inventory
 						scr.status, scr.spin = th.accent(iconState)+" Running /"+strings.Join(quoteWords(argv), " ")+"…", true
 						scr.hint = keyHintsFit(width-2, [2]string{"Ctrl-C", "stop it"})
 					})
+					resumed := cmd != nil && cmd.Name() == "agent resume" && !hasFlag(argv, "run-waiting") && !hasFlag(argv, "drop-waiting")
 					go func(argv []string, c chan struct{}) {
 						_, confirm := runSlash(scr, argv, c)
 						running.Store(false)
@@ -418,6 +422,9 @@ func appWindow(cr hostedCreds, scr *screen, keys <-chan keyEvent, sess inventory
 						if confirm != nil {
 							appConfirmFromCommand(wctx, argv, confirm)
 							return
+						}
+						if resumed {
+							offerWaiting(wctx)
 						}
 						go refresh()
 					}(argv, cancel)

@@ -45,6 +45,10 @@ type pendingItem struct {
 	CreatedAt     string `json:"created_at"`
 	AgeSeconds    int64  `json:"age_seconds"`
 	Movable       bool   `json:"movable"`
+	// WaitsResume: a resume decides about it
+	WaitsResume bool `json:"waits_resume,omitempty"`
+	// HoldCause: why it is held, "paused" or "paused_at_limit" for a pause
+	HoldCause string `json:"hold_cause,omitempty"`
 }
 
 type pendingView struct {
@@ -52,6 +56,8 @@ type pendingView struct {
 	QueueRevision string        `json:"queue_revision"`
 	Active        *pendingItem  `json:"active"`
 	Pending       []pendingItem `json:"pending"`
+	// CutOff is the instruction a pause cut off and that has not carried on
+	CutOff string `json:"cut_off_task_id,omitempty"`
 }
 
 func fetchPending(cr hostedCreds, agentID string) (pendingView, error) {

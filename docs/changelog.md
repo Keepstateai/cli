@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased
+## v0.1.61 (2026-12-28)
 
+- Waiting work after a resume: `ks agent resume` and `ks wake` take `--run-waiting` or `--drop-waiting`. Without either, what waited when the session was paused stays held, and the answer lists it and the two commands that decide it. Run and drop act on what was listed; anything that arrives afterwards stays held. A drop names what goes and asks first (`--yes` where nobody can be asked). A service that does not keep waiting work apart yet is told nothing: the client says so and resumes nothing.
+- In the app, an agent's window shows what a pause left waiting and offers to run it or drop it; a drop asks first.
+- `ks credit warnings` shows the two amounts at which you, or an organization, are told that credit runs low, and `ks credit warnings set --first 5 --again 2` chooses them (`--organization` for an organization).
+- `ks budget list` and `ks budget show` say "spend not shown to you" for a budget you may set and whose spend you do not read, and the help says who reads usage: owners and admins all of it, everyone else their own. `ks budget ask` takes `--reason`; a service that keeps no reason yet gets the request without it, and you are told.
+- `ks organization audit` says what happened in words instead of codes. `--json` keeps the codes.
+- `ks cruise pipeline one-step PIPELINE` joins the steps of a plan you are reading into one step, with no model call.
+- The help and the output no longer call planning free: they say that planning stops at a limit.
+- The help of `ks agent list --all` and `ks session list` words the states as the client prints them.
 - The Claude Code plugin now runs `@keepstateai/cli@0.1.60`.
 
 ## v0.1.60 (2026-12-27)
