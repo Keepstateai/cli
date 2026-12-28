@@ -133,10 +133,20 @@
    "aliases": [
     "resume"
    ],
-   "usage": "ks wake <session>",
+   "usage": "ks wake <session> [--run-waiting] [--drop-waiting]",
    "summary": "resume a parked session (mid-sentence)",
    "status": "available",
-   "surface": "hosted"
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--run-waiting",
+     "summary": "also run what waited when the session was paused, and carry on what the pause cut off"
+    },
+    {
+     "flag": "--drop-waiting",
+     "summary": "also cancel what waited when the session was paused; it will not run"
+    }
+   ]
   },
   {
    "verb": "kill",
@@ -835,7 +845,7 @@
   {
    "verb": "agent resume",
    "aliases": [],
-   "usage": "ks agent resume <name> [--session ID]",
+   "usage": "ks agent resume <name> [--session ID] [--run-waiting] [--drop-waiting]",
    "summary": "resume the parked session an agent lives in, waiting out a save that is still completing",
    "status": "available",
    "surface": "hosted",
@@ -844,6 +854,14 @@
     {
      "flag": "--session ID",
      "summary": "the session the agent lives in; a short id is accepted when it is unique among yours; without it, this project's binding (ks session use)"
+    },
+    {
+     "flag": "--run-waiting",
+     "summary": "also run what waited when the session was paused, and carry on what the pause cut off"
+    },
+    {
+     "flag": "--drop-waiting",
+     "summary": "also cancel what waited when the session was paused; it will not run"
     }
    ]
   },
