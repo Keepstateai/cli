@@ -81,8 +81,12 @@ func offerWaiting(w *windowCtx) {
 	run := card{title: "Waiting work", tone: toneWarn, icon: iconWarn, head: held.line(),
 		lines:   []string{"Nothing of it starts until you say."},
 		actions: [][2]string{{"y", "run it"}, {"d", "drop it"}, {"n", "leave it held"}}}
+	dropped := "this instruction"
+	if len(held.seen) > 1 {
+		dropped = fmt.Sprintf("these %d instructions", len(held.seen))
+	}
 	drop := card{title: "Drop waiting work", tone: toneWarn, icon: iconWarn,
-		head:    "Drop " + plural(len(held.seen), "this instruction", "these instructions") + "? It will not run.",
+		head:    "Drop " + dropped + "? It will not run.",
 		actions: [][2]string{{"y", "drop it"}, {"n", "keep it held"}}}
 	for i, words := range held.words {
 		if i == 5 {
