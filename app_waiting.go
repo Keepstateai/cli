@@ -6,7 +6,6 @@ package main
 
 import (
 	"fmt"
-	"strings"
 )
 
 // appHeldWork is what a pause left waiting in a session.
