@@ -7,10 +7,10 @@
 package main
 
 import (
-	"errors"
 	"bufio"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"

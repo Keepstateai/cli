@@ -452,7 +452,7 @@
     "ls"
    ],
    "usage": "ks session list [--state STATE] [--all]",
-   "summary": "your sessions, newest activity first: state (the console's word beside the raw state), agent, task, last activity, last save; ended sessions in a final group",
+   "summary": "your sessions, newest activity first: state (a plain word beside the raw state), agent, task, last activity, last save; ended sessions in a final group",
    "status": "available",
    "surface": "hosted",
    "flags": [
@@ -624,7 +624,7 @@
     },
     {
      "flag": "--all",
-     "summary": "every agent across your sessions, with the console's words (Needs you, Working, Done, Error, Idle), what needs you first"
+     "summary": "every agent across your sessions, each as Needs you, Working, Done, Error or Idle, what needs you first"
     },
     {
      "flag": "--watch",
@@ -2936,7 +2936,7 @@
    "verb": "budget list",
    "aliases": [],
    "usage": "ks budget list [--organization ID] [--period YYYY-MM]",
-   "summary": "the budgets you may read, with this month's spend, holds and status (your own, your teams' and the organization's; all for owners, admins, billing members and auditors)",
+   "summary": "the budgets you may read, with this month's spend, holds and status: owners and admins read every budget and its spend; everyone else, billing members, auditors and team leads included, reads their own usage only, and a budget they may set without its spend",
    "status": "available",
    "surface": "hosted",
    "flags": [
@@ -3015,7 +3015,7 @@
   {
    "verb": "budget ask",
    "aliases": [],
-   "usage": "ks budget ask <budget> [--organization ID] [--monthly DOLLARS]",
+   "usage": "ks budget ask <budget> [--organization ID] [--monthly DOLLARS] [--reason TEXT]",
    "summary": "ask the people who may raise a budget to raise it",
    "status": "available",
    "surface": "hosted",
@@ -3027,6 +3027,10 @@
     {
      "flag": "--monthly DOLLARS",
      "summary": "the amount you ask for, in dollars and whole cents"
+    },
+    {
+     "flag": "--reason TEXT",
+     "summary": "why, in at most 200 characters; shown to the people who may raise the budget"
     }
    ]
   },
@@ -4091,7 +4095,7 @@
    "verb": "cruise auto plan",
    "aliases": [],
    "usage": "ks cruise auto plan <plan> [--wait]",
-   "summary": "have the checks written by a model that is not on the job's ladder and run twice on your files, each of which must fail; planning stops at its free limit",
+   "summary": "have the checks written by a model that is not on the job's ladder and run twice on your files, each of which must fail; planning stops at its limit",
    "status": "available",
    "surface": "hosted",
    "flags": [
@@ -5016,6 +5020,50 @@
      "summary": "return at once instead of waiting for the plan to be made (read it later with ks cruise pipeline show)"
     }
    ]
+  },
+  {
+   "verb": "credit warnings",
+   "aliases": [],
+   "usage": "ks credit warnings [--org ID]",
+   "summary": "the two amounts at which you, or an organization, are told that credit runs low",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--org ID",
+     "summary": "an organization's amounts (ks organization list shows yours); without it your context's, else your own"
+    }
+   ]
+  },
+  {
+   "verb": "credit warnings set",
+   "aliases": [],
+   "usage": "ks credit warnings set [--first DOLLARS] [--again DOLLARS] [--org ID]",
+   "summary": "choose those two amounts, each from $0.10 to $10,000, the second below the first",
+   "status": "available",
+   "surface": "hosted",
+   "flags": [
+    {
+     "flag": "--first DOLLARS",
+     "summary": "told when less than this is left"
+    },
+    {
+     "flag": "--again DOLLARS",
+     "summary": "and again when less than this is left; below the first"
+    },
+    {
+     "flag": "--org ID",
+     "summary": "an organization's amounts, for its owners and billing members; without it your context's, else your own"
+    }
+   ]
+  },
+  {
+   "verb": "cruise pipeline one-step",
+   "aliases": [],
+   "usage": "ks cruise pipeline one-step <pipeline>",
+   "summary": "join the steps of a plan you are reading into one step, with no model call",
+   "status": "available",
+   "surface": "hosted"
   }
  ]
 }
