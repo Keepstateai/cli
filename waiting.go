@@ -5,8 +5,54 @@ package main
 // Only the person says to run it or drop it.
 
 import (
+	"bufio"
+	"errors"
+	"fmt"
 	"net/url"
+	"os"
+	"strings"
 )
+
+// waitingCapability is the service's word that it keeps waiting work apart at a
+// resume. A service without it starts that work by itself and would not read
+// run or drop, so neither is sent to it.
+const waitingCapability = "session.resume.waiting"
+
+// needWaitingRule refuses --run-waiting and --drop-waiting unless the service
+// says it knows them. A list that cannot be read is refused the same way:
+// nothing is guessed, and nothing has been sent.
+func needWaitingRule(cr hostedCreds, flag string) {
+	set, err := fetchCapabilities(cr)
+	if err == nil {
+		if row := set.find(waitingCapability); row != nil && row.Availability == "available" {
+			return
+		}
+	}
+	why, code := "", exitFailed
+	if err != nil && !errors.Is(err, errNoCapabilities) {
+		why, code = " (what it serves could not be read just now: "+sanitize(err.Error())+")", exitTemporary
+	}
+	fail(&cliError{Code: code, Kind: "waiting_not_offered",
+		Message:     fmt.Sprintf("this service does not say it takes %s%s, and a service that does not starts waiting work by itself when a session resumes. Nothing was resumed, run or dropped", flag, why),
+		NextAction:  "resume without the flag, and cancel what you do not want first: ks agent queue show <agent>",
+		WorkStarted: workNo})
+}
+
+// confirmDrop asks before waiting work is dropped, after it was named.
+func confirmDrop(n int) {
+	switch {
+	case out.yes:
+		return
+	case out.noInput || !stdinIsTerminal():
+		fail(&cliError{Code: exitUsage, Kind: "confirmation_required",
+			Message: fmt.Sprintf("dropping %d waiting instruction(s) is confirmed by --yes; nothing was resumed or dropped", n), NextAction: "add --yes", WorkStarted: workNo})
+	}
+	fmt.Fprintf(os.Stderr, "type drop to drop what is named above (%d), or anything else to stop: ", n)
+	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	if strings.TrimSpace(line) != "drop" {
+		fail(&cliError{Code: exitFailed, Kind: "not_confirmed", Message: "not confirmed; nothing was resumed or dropped", WorkStarted: workNo})
+	}
+}
 
 // waitingFlags are the two words a person may say at a resume.
 var waitingFlags = []Flag{
@@ -37,6 +83,7 @@ func sayWaiting(cr hostedCreds, inv *Invocation, sessionID string) map[string]an
 	if word == "" {
 		return say
 	}
+	needWaitingRule(cr, "--"+word+"-waiting")
 	agents, err := fetchAgents(cr, sessionID)
 	if err != nil {
 		die(err)
@@ -62,6 +109,15 @@ func sayWaiting(cr hostedCreds, inv *Invocation, sessionID string) map[string]an
 			progress("to %s: the instruction the pause cut off (%s)", word, pv.CutOff)
 			seen = append(seen, pv.CutOff)
 		}
+	}
+	// nothing was named, so nothing may be run or dropped: an empty list is not
+	// sent as "everything"
+	if len(seen) == 0 {
+		progress("nothing waits in this session, so there is nothing to %s; resuming it", word)
+		return map[string]any{}
+	}
+	if word == "drop" {
+		confirmDrop(len(seen))
 	}
 	say["seen"] = seen
 	return say
