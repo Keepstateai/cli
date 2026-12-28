@@ -74,6 +74,20 @@ func waitingSay(inv *Invocation) map[string]any {
 	return map[string]any{}
 }
 
+// waitsForAWord says whether run or drop is about this queued instruction.
+// Held by a pause or by a person's Stop: yes. Queued with no hold: only where
+// the session is not running, when it was queued during the pause; in a running
+// session it is simply next in line.
+func waitsForAWord(it pendingItem, running bool) bool {
+	switch {
+	case !it.WaitsResume:
+		return false
+	case strings.HasPrefix(it.HoldCause, "paused"), it.HoldCause == "agent_stopped":
+		return true
+	}
+	return it.HoldCause == "" && !running
+}
+
 // sayWaiting is the resume's body for this session. Run and drop name what was
 // read and shown a moment ago, so that nothing which arrives afterwards is run
 // or dropped unseen: the service keeps it held and names it.
@@ -95,7 +109,7 @@ func sayWaiting(cr hostedCreds, inv *Invocation, sessionID string) map[string]an
 			die(err)
 		}
 		for _, it := range pv.Pending {
-			if !it.WaitsResume {
+			if !waitsForAWord(it, a.SessionRuntime == nil) {
 				continue
 			}
 			words := sanitize(it.Summary)
@@ -147,8 +161,14 @@ func waitingLines(cr hostedCreds, agentID, agentName, session string, res map[st
 	if err := hostedCall(cr, "GET", "/api/v2/agents/"+url.PathEscape(agentID)+"/pending", nil, &env); err != nil {
 		out = append(out, "  what waits could not be listed just now: ks agent queue show "+agentName+" --session "+session)
 	}
+	// what the service says stays held, never everything that is queued
+	kept := map[string]bool{}
+	ids, _ := res["still_held"].([]any)
+	for _, id := range ids {
+		kept[fmt.Sprint(id)] = true
+	}
 	for _, it := range env.Data.Pending {
-		if !it.WaitsResume {
+		if !kept[it.TaskID] {
 			continue
 		}
 		words := sanitize(it.Summary)

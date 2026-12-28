@@ -13,10 +13,12 @@ import (
 type appHeldWork struct {
 	words []string // what each one says, in the order the queues hold them
 	seen  []string // the instructions shown, which run and drop name
+	// stopped: a person's Stop holds all of it, and no pause
+	stopped bool
 }
 
-// appWaitingWork reads it; false when nothing that a pause held waits, or the
-// service does not keep waiting work apart.
+// appWaitingWork reads it; false when nothing a pause or a Stop holds waits, or
+// the service does not keep waiting work apart.
 func appWaitingWork(cr hostedCreds, sessionID string) (appHeldWork, bool) {
 	var held appHeldWork
 	set, err := fetchCapabilities(cr)
@@ -34,17 +36,17 @@ func appWaitingWork(cr hostedCreds, sessionID string) (appHeldWork, bool) {
 	for _, a := range agents {
 		pv, err := fetchPending(cr, a.ID)
 		if err != nil {
-			return held, false
+			return appHeldWork{}, false
 		}
 		for _, it := range pv.Pending {
-			if !it.WaitsResume {
+			if !waitsForAWord(it, a.SessionRuntime == nil) {
 				continue
 			}
 			words := sanitize(it.Summary)
 			if words == "" {
 				words = it.TaskID
 			}
-			paused = paused || strings.HasPrefix(it.HoldCause, "paused")
+			paused = paused || it.HoldCause != "agent_stopped"
 			held.words = append(held.words, words)
 			held.seen = append(held.seen, it.TaskID)
 		}
@@ -54,12 +56,17 @@ func appWaitingWork(cr hostedCreds, sessionID string) (appHeldWork, bool) {
 			held.seen = append(held.seen, pv.CutOff)
 		}
 	}
-	return held, paused && len(held.seen) > 0
+	held.stopped = !paused
+	return held, len(held.seen) > 0
 }
 
 func (h appHeldWork) line() string {
 	n := plural(len(h.seen), "instruction waits", "instructions wait")
-	return n + " since the session was paused: “" + clip(h.words[0], 60) + "”" + andMore(len(h.seen)-1) + "."
+	since := " since the session was paused: “"
+	if h.stopped {
+		since = " since the agent was stopped: “"
+	}
+	return n + since + clip(h.words[0], 60) + "”" + andMore(len(h.seen)-1) + "."
 }
 
 func andMore(n int) string {

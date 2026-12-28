@@ -20,6 +20,8 @@ type resumeCtl struct {
 	// breaks: the second reading of what the service serves fails
 	breaks bool
 	cause  string
+	// parked: the agent reads its session as not running
+	parked bool
 	reads  int
 	bodies []string
 }
@@ -46,7 +48,11 @@ func (c *resumeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/v2/sessions":
 		env(map[string]any{"items": []any{map[string]any{"id": "fleetres0000000000000000000000001", "short_id": "fleetres0000", "name": "checkout", "runtime_state": "parked", "record_id": "session_1"}}, "next_cursor": ""})
 	case "/api/v2/agents":
-		env(map[string]any{"items": []any{map[string]any{"id": "agent_1", "session_id": "session_1", "name": "main", "is_primary": true}}})
+		agent := map[string]any{"id": "agent_1", "session_id": "session_1", "name": "main", "is_primary": true}
+		if c.parked {
+			agent["session_runtime"] = map[string]any{"state": "parked", "note": "n"}
+		}
+		env(map[string]any{"items": []any{agent}})
 	case "/api/v2/agents/agent_1/pending":
 		items := []any{map[string]any{"task_id": "tsk_2", "summary": "write the release notes", "waits_resume": true, "hold_cause": c.cause}}
 		if c.empty {
@@ -63,7 +69,7 @@ func (c *resumeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestResumeRunsOrDropsOnlyWhereTheServiceKeepsWaitingWork(t *testing.T) {
-	c := &resumeCtl{}
+	c := &resumeCtl{cause: "paused"}
 	syncFixture(t, &c.mu)
 	srv := httptest.NewServer(c)
 	defer srv.Close()

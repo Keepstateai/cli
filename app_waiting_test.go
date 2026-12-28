@@ -28,8 +28,28 @@ func TestAppOffersWhatAPauseLeftWaiting(t *testing.T) {
 	if _, ok := appWaitingWork(cr, "session_1"); ok {
 		t.Fatal("offered for a queue no pause holds")
 	}
+	// a person's Stop holds it: offered, and said as a Stop's
 	c.mu.Lock()
-	c.cause = "paused"
+	c.cause = "agent_stopped"
+	c.mu.Unlock()
+	if held, ok := appWaitingWork(cr, "session_1"); !ok || !strings.Contains(held.line(), "since the agent was stopped") {
+		t.Fatalf("a Stop's hold: %v %q", ok, held.line())
+	}
+	// queued with no hold: next in line while running, waiting when paused
+	c.mu.Lock()
+	c.cause = ""
+	c.mu.Unlock()
+	if _, ok := appWaitingWork(cr, "session_1"); ok {
+		t.Fatal("offered what is only queued in a session that runs")
+	}
+	c.mu.Lock()
+	c.parked = true
+	c.mu.Unlock()
+	if held, ok := appWaitingWork(cr, "session_1"); !ok || !strings.Contains(held.line(), "since the session was paused") {
+		t.Fatalf("queued while paused: %v", ok)
+	}
+	c.mu.Lock()
+	c.parked, c.cause = false, "paused"
 	c.mu.Unlock()
 	held, ok := appWaitingWork(cr, "session_1")
 	if !ok || held.line() != "1 instruction waits since the session was paused: “write the release notes”." {
