@@ -12,6 +12,12 @@ func TestNoMCPToolCanRunOrDropWaitingWork(t *testing.T) {
 	for _, tool := range mcpTools {
 		args := map[string]any{}
 		for _, p := range tool.Props {
+			// a value outside a property's list is refused before any command is
+			// built, so only listed ones reach it
+			if len(p.Enum) > 0 {
+				args[p.Name] = p.Enum[0]
+				continue
+			}
 			switch p.Type {
 			case "boolean":
 				args[p.Name] = true
