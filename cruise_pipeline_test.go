@@ -24,6 +24,7 @@ const (
 )
 
 type pipeFake struct {
+	oneStep  bool
 	mu       sync.Mutex
 	hits     []string
 	posted   map[string][]byte
@@ -126,6 +127,8 @@ func (f *pipeFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		data(200, f.view)
 	case r.Method == "POST" && r.URL.Path == "/api/v2/pipelines/"+fakePipelineID+"/approve":
 		data(200, view("running"))
+	case r.Method == "POST" && r.URL.Path == "/api/v2/pipelines/"+fakePipelineID+"/one-step" && f.oneStep:
+		data(201, view("draft"))
 	case r.Method == "POST" && r.URL.Path == "/api/v2/pipelines/"+fakePipelineID+"/decide":
 		var b map[string]any
 		_ = json.Unmarshal(body, &b)
@@ -171,7 +174,7 @@ func TestCruisePipelinePlanWaitsForTheBackgroundPlanThenShowsTheCard(t *testing.
 	}
 	for _, want := range []string{"pipeline " + fakePipelineID, "PLAN READY TO READ", "1. Design the app (design)", "2. Build the app (build)", "model claude-sonnet-5-5, then claude-opus-5-5", "budget up to $1.50",
 		"done when: the design work is finished and the tests pass", "it must leave docs/DESIGN.md with the headings Overview", "this step is also judged by tests the agent does not see",
-		"what cannot be checked:", "most it can spend: $5.00", "planned by claude-opus-5-5; planning is free to you", "Next: ks cruise pipeline approve " + fakePipelineID} {
+		"what cannot be checked:", "most it can spend: $5.00", "planned by claude-opus-5-5.", "Next: ks cruise pipeline approve " + fakePipelineID} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the plan card does not say %q:\n%s", want, out)
 		}
@@ -442,5 +445,21 @@ func TestCruisePipelinePlanThatNeverAnswersSaysWhatToCheck(t *testing.T) {
 	f.mu.Unlock()
 	if len(keys) != 3 || keys[0] != keys[1] || keys[1] != keys[2] {
 		t.Fatalf("the sends were %v, want three under one key", keys)
+	}
+}
+
+// A plan in steps is made one with no model call; an older service says so plainly.
+func TestCruisePipelineOneStep(t *testing.T) {
+	f, bin, cfg := startPipeFake(t, "draft")
+	out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "one-step", fakePipelineID)
+	if code == 0 || !strings.Contains(errs, "cannot make a plan one step yet") {
+		t.Fatalf("an older service: exit %d\n%s%s", code, out, errs)
+	}
+	f.mu.Lock()
+	f.oneStep = true
+	f.mu.Unlock()
+	out, errs, code = ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "one-step", fakePipelineID)
+	if code != 0 || f.count("POST /api/v2/pipelines/"+fakePipelineID+"/one-step") != 2 || !strings.Contains(out, "joined into one step") || !strings.Contains(out, "Next: ks cruise pipeline approve") {
+		t.Fatalf("one-step: exit %d\n%s%s", code, out, errs)
 	}
 }

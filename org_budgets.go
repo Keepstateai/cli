@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 type customerOrgBudget struct {
@@ -154,6 +155,10 @@ func budgetScopeText(b customerOrgBudget) string {
 }
 
 func budgetSpentText(b customerOrgBudget) string {
+	// "set": the reader may set this budget and does not read its spend
+	if b.Status == "set" {
+		return "spend not shown to you"
+	}
 	if b.Charged == nil || b.Held == nil || b.Status == "unavailable" {
 		return "spent unavailable"
 	}
@@ -165,7 +170,11 @@ func budgetSpentText(b customerOrgBudget) string {
 }
 
 func budgetLine(b customerOrgBudget) {
-	outf("%s  %s: %s a month; %s; %s\n", b.ID, budgetScopeText(b), dollars(b.Amount), budgetSpentText(b), b.Status)
+	status := "; " + b.Status
+	if b.Status == "set" {
+		status = ""
+	}
+	outf("%s  %s: %s a month; %s%s\n", b.ID, budgetScopeText(b), dollars(b.Amount), budgetSpentText(b), status)
 }
 
 func fetchOrgBudgets(cr hostedCreds, org, period string) ([]customerOrgBudget, error) {
@@ -357,6 +366,13 @@ func hostedBudgetAsk(cr hostedCreds, inv *Invocation) {
 	body := map[string]any{}
 	if inv.Set("monthly") {
 		body["amount_microusd"] = monthlyFlag(inv, "nothing was sent")
+	}
+	if inv.Set("reason") {
+		reason := strings.TrimSpace(inv.Str("reason"))
+		if n := utf8.RuneCountInString(reason); n == 0 || n > 200 {
+			fail(&cliError{Code: exitUsage, Kind: "usage", Message: "--reason is 1 to 200 characters; nothing was sent", WorkStarted: workNo})
+		}
+		body["reason"] = reason
 	}
 	b := resolveBudget(cr, org, inv.Arg(0), "nothing was sent")
 	var env struct {

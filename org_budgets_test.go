@@ -16,9 +16,10 @@ import (
 )
 
 type orgBudgetsCtl struct {
-	mu   sync.Mutex
-	sent []string
-	keys map[string]string
+	hidden bool
+	mu     sync.Mutex
+	sent   []string
+	keys   map[string]string
 }
 
 func (c *orgBudgetsCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -38,6 +39,9 @@ func (c *orgBudgetsCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	platB := map[string]any{"id": "obud_plat", "scope_kind": "team", "scope_id": "oteam_plat", "scope_name": "Platform", "scope_path": []string{"Engineering", "Platform"}, "period": "month",
 		"amount_microusd": 500000000, "alert_pcts": []int{50, 80, 100}, "charged_microusd": nil, "held_microusd": nil, "percent": nil, "status": "unavailable", "revision": 7}
 	plat := map[string]any{"id": "oteam_plat", "name": "Platform", "path": []string{"oteam_eng", "oteam_plat"}, "path_names": []string{"Engineering", "Platform"}, "depth": 2, "revision": 5, "members": []any{}}
+	if c.hidden {
+		platB["status"] = "set"
+	}
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/v2/orgs/org_a/budgets":
 		env(200, map[string]any{"items": []any{orgB, platB}, "next_cursor": ""})
@@ -127,6 +131,22 @@ func TestOrganizationBudgetVerbs(t *testing.T) {
 	// show by team name; clear by "organization"; ask by id
 	if out, _, code := run("budget", "show", "Platform", "--organization", "org_a"); code != 0 || !strings.Contains(out, "spent unavailable") || !strings.Contains(out, "saved and paused, never killed") {
 		t.Errorf("budget show: %d %s", code, out)
+	}
+	// a budget the reader may set and whose spend is not theirs to read
+	c.mu.Lock()
+	c.hidden = true
+	c.mu.Unlock()
+	if out, _, code := run("budget", "show", "Platform", "--organization", "org_a"); code != 0 || !strings.Contains(out, "spend not shown to you") || strings.Contains(out, "unavailable") || strings.Contains(out, "; set") {
+		t.Errorf("a hidden spend: %d %s", code, out)
+	}
+	c.mu.Lock()
+	c.hidden = false
+	c.mu.Unlock()
+	if out, _, code := run("budget", "ask", "obud_plat", "--monthly", "800", "--reason", "the release week", "--organization", "org_a"); code != 0 || !strings.Contains(c.last("POST /api/v2/orgs/org_a/budgets/obud_plat/raise-requests"), `"reason":"the release week"`) {
+		t.Errorf("budget ask --reason: %d %s", code, out)
+	}
+	if _, _, code := run("budget", "ask", "obud_plat", "--reason", strings.Repeat("x", 201), "--organization", "org_a"); code != exitUsage {
+		t.Errorf("a reason too long: %d", code)
 	}
 	if out, _, code := run("budget", "clear", "organization", "--organization", "org_a"); code != 0 || !strings.Contains(c.last("DELETE"), "expected_revision=2") || !strings.Contains(out, "Cleared the budget of the organization") {
 		t.Errorf("budget clear: %d %s %q", code, out, c.last("DELETE"))

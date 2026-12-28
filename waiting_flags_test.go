@@ -14,9 +14,9 @@ import (
 )
 
 type resumeCtl struct {
-	mu     sync.Mutex
-	rule   bool
-	empty  bool
+	mu    sync.Mutex
+	rule  bool
+	empty bool
 	// breaks: the second reading of what the service serves fails
 	breaks bool
 	reads  int

@@ -185,6 +185,10 @@ func TestOrganizationMemberVerbs(t *testing.T) {
 	if code != 0 || json.Unmarshal([]byte(out), &aj) != nil || aj.Data.Count != 3 || !aj.Data.Chained {
 		t.Fatalf("organization audit: %d %s", code, out)
 	}
+	// for a person, sentences; an unknown code is printed as it is
+	if out, _, code := run("organization", "audit", "org_a"); code != 0 || !strings.Contains(out, "joined") || strings.Contains(out, "member.joined") {
+		t.Errorf("the audit log in words: %d %s", code, out)
+	}
 	c.mu.Lock()
 	c.audit["2"] = []any{ev(3, "dX", "d3", "member.joined")}
 	c.mu.Unlock()

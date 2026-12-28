@@ -7,6 +7,7 @@
 package main
 
 import (
+	"errors"
 	"bufio"
 	"encoding/base64"
 	"encoding/json"
@@ -306,7 +307,7 @@ func printPipeline(w io.Writer, v *plView) {
 	autoWords(w, "  ", spend)
 	if v.State == "draft" && v.Planner != nil {
 		if m, _ := v.Planner["model"].(string); m != "" {
-			autoWords(w, "  ", "planned by "+m+"; planning is free to you.")
+			autoWords(w, "  ", "planned by "+m+".")
 		}
 	}
 	if v.State == "review" && v.Question != "" {
@@ -395,7 +396,7 @@ func hostedCruisePipelinePlan(cr hostedCreds, inv *Invocation) {
 	}
 	if inv.Bool("no-wait") && rec.State == "planning" {
 		emit(env.Data, func() {
-			outf("planning %s started; it takes a minute or two and is free to you\nNext: ks cruise pipeline show %s\n", rec.ID, rec.ID)
+			outf("planning %s started; it takes a minute or two\nNext: ks cruise pipeline show %s\n", rec.ID, rec.ID)
 		})
 		return
 	}
@@ -492,7 +493,7 @@ func waitPipelinePlan(cr hostedCreds, rec plPlanRec, raw json.RawMessage) (plPla
 	shown := false
 	for rec.State == "planning" && time.Now().Before(deadline) {
 		if !shown {
-			progress("planning %s: the planner is splitting your goal into stages; this takes a minute or two and is free to you", rec.ID)
+			progress("planning %s: the planner is splitting your goal into stages; this takes a minute or two", rec.ID)
 			shown = true
 		}
 		time.Sleep(plPollEvery)
@@ -687,6 +688,33 @@ func hostedCruisePipelineApprove(cr hostedCreds, inv *Invocation) {
 	emit(env.Data, func() {
 		outf("approved %s: the whole plan is locked under digest %s and stage 1 is starting\n", after.ID, short(v.PlanSHA))
 		outf("Next: ks cruise pipeline show %s --watch\n", after.ID)
+	})
+}
+
+// hostedCruisePipelineOneStep joins the steps of a plan that is ready to read
+// into one, with no model call: the joined plan stands beside the one in steps,
+// approving either discards the other, and stopping the joined one goes back.
+func hostedCruisePipelineOneStep(cr hostedCreds, inv *Invocation) {
+	v, _ := fetchPipeline(cr, inv.Arg(0))
+	if v.State != "draft" {
+		fail(&cliError{Code: exitConflict, Kind: "pipeline_state", Message: fmt.Sprintf("pipeline %s is %s; only a plan that is ready to read can be made one step, and nothing was changed", v.ID, plStateWords(v.State)),
+			NextAction: "ks cruise pipeline show " + v.ID, WorkStarted: workNo})
+	}
+	var env draftEnvelope
+	if err := hostedMutate(cr, "POST", pipelinesRoute+"/"+url.PathEscape(v.ID)+"/one-step", map[string]any{}, &env); err != nil {
+		var he *hostedErr
+		if errors.As(err, &he) && he.Status == 404 {
+			fail(&cliError{Code: exitFailed, Kind: "capability_unsupported", Message: "this service cannot make a plan one step yet; nothing was changed", WorkStarted: workNo})
+		}
+		die(err)
+	}
+	joined, err := decodePipeline(env.Data)
+	if err != nil {
+		die(err)
+	}
+	emit(env.Data, func() {
+		printPipeline(os.Stdout, joined)
+		outf("This is the plan of %s joined into one step. Approving either discards the other; ks cruise pipeline stop %s goes back.\nNext: ks cruise pipeline approve %s\n", v.ID, joined.ID, joined.ID)
 	})
 }
 

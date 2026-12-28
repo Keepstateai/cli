@@ -132,9 +132,9 @@ func hostedOrgAudit(cr hostedCreds, inv *Invocation) {
 	}
 	emit(map[string]any{"organization": id, "events": all, "count": len(all), "complete": complete, "chained": chained}, func() {
 		sc := listScreen{Title: "Audit log of " + id, Detail: listCount(len(all), "event", "events"),
-			Cols: []Col{{Title: "Seq", Right: true}, {Title: "When"}, {Title: "Action"}, {Title: "By"}, {Title: "On", Wrap: true, Second: true}}}
+			Cols: []Col{{Title: "Seq", Right: true}, {Title: "When"}, {Title: "What", Wrap: true}, {Title: "By"}, {Title: "On", Wrap: true, Second: true}}}
 		for _, a := range all {
-			sc.Rows = append(sc.Rows, []string{fmt.Sprintf("%d", a.Seq), a.RecordedAt, a.Action, a.ActorID, a.TargetKind + " " + a.TargetID})
+			sc.Rows = append(sc.Rows, []string{fmt.Sprintf("%d", a.Seq), a.RecordedAt, orgActionText(a.Action), a.ActorID, a.TargetKind + " " + a.TargetID})
 		}
 		if len(all) == 0 {
 			sc.Empty = "No events you may read."
