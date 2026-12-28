@@ -32,6 +32,7 @@ func TestPipelinesRefuseToWorkFromAnOrganizationsContext(t *testing.T) {
 		"create":  {"cruise", "pipeline", "create", "--from", plan},
 		"answer":  {"cruise", "pipeline", "answer", fakePlanRecID, "--stop"},
 		"approve": {"cruise", "pipeline", "approve", fakePipelineID, "--yes"},
+		"another": {"cruise", "pipeline", "another", fakePipelineID, "--wish", "fewer steps"},
 		"retry":   {"cruise", "pipeline", "retry", fakePipelineID, "--goal", "other"},
 		"stop":    {"cruise", "pipeline", "stop", fakePipelineID, "--confirm", fakePipelineID},
 	} {

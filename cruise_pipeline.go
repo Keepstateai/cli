@@ -492,7 +492,7 @@ func waitPipelinePlan(cr hostedCreds, rec plPlanRec, raw json.RawMessage) (plPla
 	shown := false
 	for rec.State == "planning" && time.Now().Before(deadline) {
 		if !shown {
-			progress("planning %s: the planner is splitting your goal into stages; this takes a minute or two and is free to you", rec.ID)
+			progress("planning %s: the planner is splitting your goal into stages; this takes a minute or two", rec.ID)
 			shown = true
 		}
 		time.Sleep(plPollEvery)
@@ -541,6 +541,41 @@ func finishPlan(cr hostedCreds, rec plPlanRec, raw json.RawMessage) {
 		}
 		fail(&cliError{Code: exitConflict, Kind: firstNonEmpty(rec.Code, "plan_failed"), Message: sanitize(msg), NextAction: next})
 	}
+}
+
+// ---- another plan of a draft -----------------------------------------------------------
+
+// hostedCruisePipelineAnother asks for another plan of a draft. The draft stays
+// as it is; the service links the two and approving either discards the other.
+func hostedCruisePipelineAnother(cr hostedCreds, inv *Invocation) {
+	id := strings.TrimSpace(inv.Arg(0))
+	wish := strings.TrimSpace(inv.Str("wish"))
+	if wish == "" {
+		fail(&cliError{Code: exitUsage, Kind: "usage", Message: "say what should be different with --wish; nothing was asked", NextAction: `ks cruise pipeline another ` + id + ` --wish "..."`})
+	}
+	body := map[string]any{"wish": wish}
+	if inv.Bool("pay") {
+		body["pay"] = true
+	}
+	var env draftEnvelope
+	if err := plPost(cr, pipelinesRoute+"/"+url.PathEscape(id)+"/another-plan", body, &env); err != nil {
+		die(err)
+	}
+	var rec plPlanRec
+	if err := json.Unmarshal(env.Data, &rec); err != nil || rec.ID == "" {
+		die(fmt.Errorf("the control plane answered with a plan this client could not read"))
+	}
+	if inv.Bool("no-wait") && rec.State == "planning" {
+		emit(env.Data, func() {
+			outf("planning %s started; it takes a minute or two\nNext: ks cruise pipeline show %s\n", rec.ID, rec.ID)
+		})
+		return
+	}
+	rec, raw := waitPipelinePlan(cr, rec, env.Data)
+	if rec.State == "drafted" && !out.json {
+		outf("The plan before it (%s) stays until you approve one; approving either discards the other.\n\n", sanitize(id))
+	}
+	finishPlan(cr, rec, raw)
 }
 
 // ---- create (a hand-written plan) -----------------------------------------------------------

@@ -124,6 +124,8 @@ func (f *pipeFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		data(200, map[string]any{"items": []any{view("running")}, "next_cursor": ""})
 	case r.Method == "GET" && r.URL.Path == "/api/v2/pipelines/"+fakePipelineID:
 		data(200, f.view)
+	case r.Method == "POST" && r.URL.Path == "/api/v2/pipelines/"+fakePipelineID+"/another-plan":
+		data(202, map[string]any{"id": fakePlanRecID, "state": "planning", "level": "medium"})
 	case r.Method == "POST" && r.URL.Path == "/api/v2/pipelines/"+fakePipelineID+"/approve":
 		data(200, view("running"))
 	case r.Method == "POST" && r.URL.Path == "/api/v2/pipelines/"+fakePipelineID+"/decide":
@@ -160,6 +162,27 @@ func startPipeFake(t *testing.T, state string) (*pipeFake, string, string) {
 	t.Cleanup(srv.Close)
 	bin, cfg := buildAndAuth(t, srv)
 	return f, bin, cfg
+}
+
+// Another plan of a draft: what should be different goes to the service, a yes
+// to paying only with --pay, and the new plan is shown when it is drafted.
+func TestCruisePipelineAnotherSendsTheWishAndShowsTheNewPlan(t *testing.T) {
+	f, bin, cfg := startPipeFake(t, "draft")
+	route := "POST /api/v2/pipelines/" + fakePipelineID + "/another-plan"
+	out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "another", fakePipelineID, "--wish", "fewer steps")
+	if code != 0 || !strings.Contains(out, "approving either discards the other") || !strings.Contains(out, "PLAN READY TO READ") {
+		t.Fatalf("another: exit %d\n%s%s", code, out, errs)
+	}
+	if b := f.body(route); b["wish"] != "fewer steps" || b["pay"] != nil {
+		t.Errorf("sent: %v", b)
+	}
+	if _, _, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "another", fakePipelineID, "--wish", "fewer steps", "--pay"); code != 0 || f.body(route)["pay"] != true {
+		t.Errorf("with --pay: exit %d, sent %v", code, f.body(route))
+	}
+	before := len(f.seen())
+	if out, errs, code := ksIn(t, bin, cfg, t.TempDir(), "cruise", "pipeline", "another", fakePipelineID); code != exitUsage || len(f.seen()) != before {
+		t.Errorf("with no --wish: exit %d, %v\n%s%s", code, f.seen()[before:], out, errs)
+	}
 }
 
 // A plan is made in the background and read by its id; the card then says what the person approves.

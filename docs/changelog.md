@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `ks cruise pipeline another <pipeline> --wish TEXT`: ask for another plan of a draft, saying what should be different. The plan there is stays until you approve one, and approving either discards the other. `--pay` pays for it from your credit once the day's plans are used.
 - The Claude Code plugin now runs `@keepstateai/cli@0.1.60`.
 
 ## v0.1.60 (2026-12-27)
