@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The Claude Code plugin now runs `@keepstateai/cli@0.1.61`.
+
 ## v0.1.61 (2026-12-28)
 
 - Waiting work after a resume: `ks agent resume` and `ks wake` take `--run-waiting` or `--drop-waiting`. Without either, what waited when the session was paused stays held, and the answer lists it and the two commands that decide it. Run and drop act on what was listed; anything that arrives afterwards stays held. A drop names what goes and asks first (`--yes` where nobody can be asked). A service that does not keep waiting work apart yet is told nothing: the client says so and resumes nothing.
